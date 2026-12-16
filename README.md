@@ -1,71 +1,54 @@
+<p align="center"><img src="zengram/logo.png" width="128" alt="Zengram"></p>
+
 # Zengram
 
-Минималистичный десктопный клиент Telegram на Rust. Протокол: [TDLib](https://core.telegram.org/tdlib)
-через [tdlib-rs](https://crates.io/crates/tdlib-rs), интерфейс: [iced](https://iced.rs) 0.14.
-Оформление: концепция «Ночь», почти чёрный фон и багровые акценты.
+Zengram is an unofficial Telegram client for Windows, a fork of
+[Telegram Desktop](https://github.com/telegramdesktop/tdesktop) **v7.5.3**.
+For now it is the upstream client with its own name and icon; the "Night"
+redesign comes next.
 
-## Установка (Windows)
+It uses the Telegram API with its own `api_id`, and it is not affiliated with
+Telegram. The source code is under GPLv3 with the OpenSSL exception, like
+upstream: see [LICENSE](LICENSE) and [LEGAL](LEGAL).
 
-Сборка вручную не нужна. Готовые файлы собирает GitHub Actions:
+## What differs from Telegram Desktop
 
-- **Релиз**: вкладка *Releases* → `Zengram-setup-win64.exe` (установщик) или
-  `Zengram-portable-win64.zip` (без установки). Релиз создаётся при пуше тега `v*`,
-  например `git tag v0.1.0 && git push --tags`.
-- **Свежая сборка из main**: вкладка *Actions* → последний запуск *Windows installer* → артефакт
-  `Zengram-windows`.
+- Name **Zengram** and an own icon instead of the Telegram logo
+  (app icons, intro screen, QR login).
+- Own app ids (installer AppId, Windows AppUserModelID, notification
+  activator), so Zengram can be installed next to Telegram Desktop.
+  Its data lives in `%APPDATA%\Zengram`.
+- Auto-update from Telegram's servers is off
+  (`DESKTOP_APP_DISABLE_AUTOUPDATE=ON`), and so are crash reports to Telegram
+  (`DESKTOP_APP_DISABLE_CRASH_REPORTS=ON`). New versions come from this
+  repository's Releases.
 
-Установщик ставит программу в профиль пользователя, права администратора не нужны.
+## Download
 
-### Ключи Telegram API
+Get `Zengram-setup-x64-<version>.exe` (installer) or
+`Zengram-portable-x64-<version>.zip` from
+[Releases](../../releases), or from the artifacts of the latest
+[Windows installer](../../actions/workflows/windows.yml) run.
 
-Telegram требует для каждого клиента свои `api_id` и `api_hash`. Их **не хранят в репозитории**:
+## How it is built
 
-1. Получите ключи на <https://my.telegram.org/apps>.
-2. В репозитории на GitHub: *Settings → Secrets and variables → Actions → New repository secret*,
-   добавьте `ZENGRAM_API_ID` и `ZENGRAM_API_HASH`.
-3. CI вшивает их в релизную сборку, и установщик работает сразу.
+[.github/workflows/windows.yml](.github/workflows/windows.yml) builds on
+GitHub Actions; nothing has to be built by hand.
 
-Если сборка сделана без секретов, Zengram покажет экран настройки. Тогда ключи можно задать
-переменными окружения `ZENGRAM_API_ID`/`ZENGRAM_API_HASH`, файлом `.env` рядом с программой
-или файлом `%APPDATA%\zengram\Zengram\config\config.toml` (см. `config.example.toml`).
+1. Job **Libraries** builds Qt, FFmpeg, WebRTC and the other dependencies with
+   upstream's `Telegram/build/prepare/prepare.py` and caches them. The first
+   build takes many hours: when a run is about to hit the time limit, it saves
+   its progress and starts the next run itself.
+2. Job **Zengram** compiles the Release build with the `api_id` and `api_hash`
+   from the repository secrets `ZENGRAM_API_ID` and `ZENGRAM_API_HASH`, then
+   packs the installer ([zengram/installer.iss](zengram/installer.iss)) and a
+   portable zip.
 
-## Устройство
+A push to `main` gives artifacts; a tag `v*` also publishes a release.
 
-```
-crates/
-  core/   мост к TDLib: отдельный поток td_receive, обновления → события в канал,
-          запросы как async fn; конвертация типов TDLib в свои модели
-  state/  состояние клиента (чаты, сообщения, пользователи), применяет события; юнит-тесты
-  ui/     приложение iced: вход (телефон, код, 2FA, регистрация), список чатов,
-          лента и плавающее поле ввода; тема «Ночь»
-installer/zengram.iss         скрипт установщика Inno Setup
-.github/workflows/windows.yml сборка, тесты, установщик, релиз
-```
+## Updating from upstream
 
-Данные TDLib (сессия, кэш) лежат в `%LOCALAPPDATA%\zengram\Zengram\data\tdlib`.
-
-## Разработка
-
-Нужен Rust stable (1.88+). TDLib скачивается автоматически при сборке (фича `download-tdlib`).
-
-```sh
-cp .env.example .env   # вписать свои ключи
-cargo run              # запуск
-cargo test --workspace
-```
-
-Другие источники TDLib: `--no-default-features --features zengram/local-tdlib`
-(с `LOCAL_TDLIB_PATH`) или `zengram/pkg-config`. Проверка типов без TDLib:
-`cargo check --workspace --no-default-features --features zengram/docs`.
-
-## Что уже есть
-
-- Вход: телефон, код (с повторной отправкой), облачный пароль, регистрация нового номера
-- Список чатов в порядке Telegram, архив, поиск по названию, счётчики непрочитанного и упоминаний
-- Лента сообщений: текст, подписи к медиа, служебные сообщения, статусы ✓/✓✓, догрузка истории
-- Отправка текста, отметка прочитанного, выход из аккаунта
-
-## Дальше
-
-Медиа (фото, файлы, голосовые), ответы и пересылка, редактирование и удаление, реакции, папки,
-уведомления, звонки. Цель: функциональность обычного Telegram в минималистичном интерфейсе.
+The tree is a snapshot of upstream tag `v7.5.3` (submodules point at
+upstream). Zengram changes are listed above; `git diff` against the upstream
+tag shows them. Upstream's own README is kept in
+[docs/README.upstream.md](docs/README.upstream.md).
