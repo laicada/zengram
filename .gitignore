@@ -1,0 +1,7 @@
+/target
+# Secrets and local data: never commit
+.env
+config.toml
+!config.example.toml
+tdlib/
+*.log

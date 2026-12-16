@@ -1,0 +1,6 @@
+# Copy to the config folder shown on the app's setup screen
+# (Windows: %APPDATA%\zengram\Zengram\config\config.toml) and fill in your own values.
+# Get them at https://my.telegram.org/apps . Never commit the real file.
+api_id = 0
+api_hash = ""
+use_test_dc = false

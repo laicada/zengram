@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/state", "crates/ui"]
+default-members = ["crates/ui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+zengram-core = { path = "crates/core", default-features = false }
+zengram-state = { path = "crates/state", default-features = false }
+tdlib-rs = "1.4.0"
+iced = { version = "0.14", features = ["tokio", "advanced-shaping"] }
+tokio = { version = "1", features = ["sync"] }
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+directories = "6"
+dotenvy = "0.15"
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+log = "0.4"
+env_logger = "0.11"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Fast iteration: optimise dependencies even in debug builds (iced/wgpu are slow otherwise).
+[profile.dev.package."*"]
+opt-level = 2

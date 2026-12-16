@@ -1,0 +1,23 @@
+[package]
+name = "zengram"
+description = "Zengram: a minimalist Telegram desktop client written in Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["download-tdlib"]
+download-tdlib = ["zengram-core/download-tdlib"]
+local-tdlib = ["zengram-core/local-tdlib"]
+pkg-config = ["zengram-core/pkg-config"]
+docs = ["zengram-core/docs"]
+
+[dependencies]
+zengram-core = { workspace = true }
+zengram-state = { workspace = true }
+iced.workspace = true
+chrono.workspace = true
+log.workspace = true
+env_logger.workspace = true

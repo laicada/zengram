@@ -1,0 +1,32 @@
+[package]
+name = "zengram-core"
+description = "TDLib bridge for Zengram: runs TDLib on its own thread and turns updates into domain events"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Exactly one TDLib source must be active. `download-tdlib` fetches a prebuilt
+# tdjson (Windows/Linux/macOS, x86_64 and arm64) at build time.
+default = ["download-tdlib"]
+download-tdlib = ["tdlib-rs/download-tdlib"]
+local-tdlib = ["tdlib-rs/local-tdlib"]
+pkg-config = ["tdlib-rs/pkg-config"]
+# Type-check without TDLib binaries (CI, docs). The result does not link.
+docs = ["tdlib-rs/docs"]
+
+[dependencies]
+tdlib-rs.workspace = true
+tokio.workspace = true
+futures.workspace = true
+serde.workspace = true
+toml.workspace = true
+directories.workspace = true
+dotenvy.workspace = true
+thiserror.workspace = true
+log.workspace = true
+
+[build-dependencies]
+tdlib-rs.workspace = true
