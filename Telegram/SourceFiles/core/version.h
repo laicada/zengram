@@ -18,10 +18,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #endif // TDESKTOP_ALLOW_CLOSED_ALPHA
 
 // used in Updater.cpp and Setup.iss for Windows
-constexpr auto AppId = "{53F49750-6209-4FBF-9CA8-7A333C87D1ED}"_cs;
-constexpr auto AppNameOld = "Telegram Win (Unofficial)"_cs;
-constexpr auto AppName = "Telegram Desktop"_cs;
-constexpr auto AppFile = "Telegram"_cs;
+constexpr auto AppId = "{7C1E2A4B-5D3F-4E8A-9B6C-2F0D1A3E5C77}"_cs;
+constexpr auto AppNameOld = "Zengram Win (Unofficial)"_cs;
+constexpr auto AppName = "Zengram"_cs;
+constexpr auto AppFile = "Zengram"_cs;
 constexpr auto AppVersion = 7005003;
 constexpr auto AppVersionStr = "7.5.3";
 constexpr auto AppBetaVersion = false;

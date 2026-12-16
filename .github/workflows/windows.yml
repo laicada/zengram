@@ -1,0 +1,262 @@
+name: Windows installer
+
+# Builds Zengram (a Telegram Desktop fork) for Windows x64 and packs an
+# Inno Setup installer plus a portable zip.
+#
+# The third-party libraries (Qt, FFmpeg, WebRTC, ...) take many hours to build
+# the first time. Job "libraries" builds them stage by stage and caches what is
+# done even when it runs out of time; then it starts the workflow again by
+# itself, and the next run continues where the last one stopped. Once every
+# library is cached, job "build" compiles Zengram and the installer.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'changelog.txt'
+  workflow_dispatch:
+    inputs:
+      chain:
+        description: "How many runs in a row have continued the library build (set by the workflow itself)."
+        required: false
+        default: "0"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PREPARE_PATH: Telegram/build/prepare/prepare.py
+  MAX_CHAIN: 6
+
+jobs:
+  libraries:
+    name: Libraries
+    runs-on: windows-latest
+    timeout-minutes: 355
+    outputs:
+      ready: ${{ steps.result.outputs.ready }}
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - &cleanup
+        name: Free disk space.
+        shell: pwsh
+        run: |
+          $before = (Get-PSDrive C).Free / 1GB
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL", "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_* -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          exit 0
+
+      - &dirs
+        name: Prepare directories.
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+          echo REPO_NAME=tdesktop>>%GITHUB_ENV%
+
+      - &clone
+        name: Clone.
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+
+      - &setup
+        name: First set up.
+        shell: bash
+        run: |
+          DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
+          SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "release" >> CACHE_KEY.txt
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }' | cut -c1-16)" >> $GITHUB_ENV
+          git config --global user.email "ci@zengram.invalid"
+          git config --global user.name "Zengram CI"
+
+      - &msvc
+        uses: Eden-CI/msvc-dev-cmd@master
+        name: Native Tools Command Prompt.
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - &nuget
+        name: NuGet sources.
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - &restore_tp
+        name: Restore ThirdParty cache.
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: win64-third-party-${{ env.CACHE_KEY }}-none
+          restore-keys: win64-third-party-${{ env.CACHE_KEY }}-
+
+      - &restore_libs
+        name: Restore Libraries cache.
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: win64-libs-${{ env.CACHE_KEY }}-none
+          restore-keys: win64-libs-${{ env.CACHE_KEY }}-
+
+      - name: Fingerprint before.
+        id: before
+        shell: bash
+        run: echo "fp=$(cat "$LibrariesPath"/cache_keys/* "$TBUILD"/ThirdParty/cache_keys/* 2>/dev/null | sha1sum | cut -c1-40)" >> $GITHUB_OUTPUT
+
+      - name: Libraries.
+        id: libs
+        timeout-minutes: 290
+        continue-on-error: true
+        run: |
+          set CARGO_INCREMENTAL=0
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
+
+      - name: Free up some disk space.
+        if: always()
+        shell: bash
+        run: bash "$TBUILD/$REPO_NAME/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.dll' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
+
+      - name: Fingerprint after.
+        id: after
+        if: always()
+        shell: bash
+        run: echo "fp=$(cat "$LibrariesPath"/cache_keys/* "$TBUILD"/ThirdParty/cache_keys/* 2>/dev/null | sha1sum | cut -c1-40)" >> $GITHUB_OUTPUT
+
+      - name: Save ThirdParty cache.
+        if: always() && steps.before.outputs.fp != steps.after.outputs.fp
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: win64-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save Libraries cache.
+        if: always() && steps.before.outputs.fp != steps.after.outputs.fp
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: win64-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Result.
+        id: result
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.libs.outcome }}
+          CHAIN: ${{ github.event.inputs.chain || '0' }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then
+            echo "ready=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          echo "ready=false" >> $GITHUB_OUTPUT
+          if [ "${{ steps.before.outputs.fp }}" != "${{ steps.after.outputs.fp }}" ] && [ "$CHAIN" -lt "$MAX_CHAIN" ]; then
+            NEXT=$((CHAIN + 1))
+            echo "Libraries are not finished yet, progress is cached. Starting run $NEXT of at most $MAX_CHAIN."
+            gh workflow run windows.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f chain=$NEXT
+          else
+            echo "::error::Library build failed without progress. See the Libraries step log."
+          fi
+          exit 1
+
+  build:
+    name: Zengram
+    needs: libraries
+    if: needs.libraries.outputs.ready == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 355
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - *cleanup
+      - *dirs
+      - *clone
+      - *setup
+      - *msvc
+      - *nuget
+      - *restore_tp
+      - *restore_libs
+
+      - name: Check libraries.
+        run: |
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
+
+      - name: Configure.
+        env:
+          API_ID: ${{ secrets.ZENGRAM_API_ID }}
+          API_HASH: ${{ secrets.ZENGRAM_API_HASH }}
+        run: |
+          if "%API_ID%"=="" (echo ::error::Secret ZENGRAM_API_ID is not set & exit /b 1)
+          if "%API_HASH%"=="" (echo ::error::Secret ZENGRAM_API_HASH is not set & exit /b 1)
+          cd %TBUILD%\%REPO_NAME%\Telegram
+          call configure.bat x64 ^
+            -D TDESKTOP_API_ID=%API_ID% ^
+            -D TDESKTOP_API_HASH=%API_HASH% ^
+            -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+
+      - name: Build.
+        timeout-minutes: 300
+        run: |
+          cd %TBUILD%\%REPO_NAME%
+          cmake --build out --config Release --parallel --target Telegram
+
+      - name: Version.
+        id: version
+        shell: bash
+        run: |
+          V=$(grep -oP 'AppVersionStr = "\K[^"]+' "$TBUILD/$REPO_NAME/Telegram/SourceFiles/core/version.h")
+          echo "version=$V" >> $GITHUB_OUTPUT
+
+      - name: Package.
+        shell: pwsh
+        run: |
+          $src = "$env:TBUILD\$env:REPO_NAME"
+          $rel = "$src\out\Release"
+          Get-ChildItem $rel
+          $dist = "$env:GITHUB_WORKSPACE\dist"
+          New-Item -ItemType Directory -Force "$dist\Zengram" | Out-Null
+          Copy-Item "$rel\Telegram.exe" "$dist\Zengram\Zengram.exe"
+          if (Test-Path "$rel\modules") { Copy-Item "$rel\modules" "$dist\Zengram\modules" -Recurse }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Null }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.version }}" "/DReleasePath=$rel" "/DOutputDir=$dist" "$src\zengram\installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Compress-Archive -Path "$dist\Zengram\*" -DestinationPath "$dist\Zengram-portable-x64-${{ steps.version.outputs.version }}.zip"
+          Get-ChildItem $dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zengram-windows-x64-${{ steps.version.outputs.version }}
+          path: |
+            dist/Zengram-setup-x64-*.exe
+            dist/Zengram-portable-x64-*.zip
+
+      - name: Publish release.
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Zengram-setup-x64-*.exe
+            dist/Zengram-portable-x64-*.zip
