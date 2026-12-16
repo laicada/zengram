@@ -11,7 +11,7 @@ name: Windows installer
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
     tags: ["v*"]
     paths-ignore:
       - '**.md'
@@ -68,7 +68,7 @@ jobs:
 
       - &clone
         name: Clone.
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
@@ -103,7 +103,7 @@ jobs:
 
       - &restore_tp
         name: Restore ThirdParty cache.
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: win64-third-party-${{ env.CACHE_KEY }}-none
@@ -111,7 +111,7 @@ jobs:
 
       - &restore_libs
         name: Restore Libraries cache.
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.LibrariesPath }}
           key: win64-libs-${{ env.CACHE_KEY }}-none
@@ -126,9 +126,25 @@ jobs:
         id: libs
         timeout-minutes: 290
         continue-on-error: true
+        shell: pwsh
         run: |
-          set CARGO_INCREMENTAL=0
-          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
+          $env:CARGO_INCREMENTAL = "0"
+          & cmd /c "%TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent 2>&1" | Tee-Object -FilePath "$env:RUNNER_TEMP\libraries.log"
+          exit $LASTEXITCODE
+
+      - name: Report library log.
+        if: always() && steps.libs.outcome != 'success'
+        shell: bash
+        run: |
+          # The log is only readable when signed in; an annotation shows its end
+          # on the run page and through the API.
+          LOG="$RUNNER_TEMP/libraries.log"
+          [ -f "$LOG" ] || exit 0
+          grep -n "BUILDING\|FAILED\|error\|Error" "$LOG" | tail -n 25 > "$RUNNER_TEMP/hits.txt" || true
+          { echo "== matches =="; cat "$RUNNER_TEMP/hits.txt"; echo "== tail =="; tail -n 60 "$LOG"; } | tr -d '\r' | cut -c1-300 > "$RUNNER_TEMP/report.txt"
+          MSG=$(sed -e 's/%/%25/g' "$RUNNER_TEMP/report.txt" | awk 'BEGIN{ORS="%0A"} {print}')
+          echo "::error title=Libraries log::$MSG"
+          { echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Free up some disk space.
         if: always()
@@ -143,14 +159,14 @@ jobs:
 
       - name: Save ThirdParty cache.
         if: always() && steps.before.outputs.fp != steps.after.outputs.fp
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: win64-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save Libraries cache.
         if: always() && steps.before.outputs.fp != steps.after.outputs.fp
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.LibrariesPath }}
           key: win64-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -246,7 +262,7 @@ jobs:
           Compress-Archive -Path "$dist\Zengram\*" -DestinationPath "$dist\Zengram-portable-x64-${{ steps.version.outputs.version }}.zip"
           Get-ChildItem $dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Zengram-windows-x64-${{ steps.version.outputs.version }}
           path: |
