@@ -36,6 +36,9 @@ void FillPeerMenu(
 	not_null<Window::SessionController*> controller,
 	const Ui::Menu::MenuCallback &addAction);
 
+// Quiet hours: notifications from these chats are silenced on schedule.
+[[nodiscard]] bool IsQuietNow(not_null<PeerData*> peer);
+
 // Local mute: messages from these people are hidden in groups, only here.
 [[nodiscard]] bool IsSenderHidden(not_null<const HistoryItem*> item);
 void AddHideSenderAction(

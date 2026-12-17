@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "window/notifications_manager.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_send.h"
 
 namespace Data {
 namespace {
@@ -1167,6 +1168,12 @@ int Histories::sendPreparedMessage(
 		Fn<PreparedMessage(not_null<History*>, FullReplyTo)> message,
 		Fn<void(const MTPUpdates&, const MTP::Response&)> done,
 		Fn<void(const MTP::Error&, const MTP::Response&)> fail) {
+	const auto held = Zengram::DelaySend(history, randomId, [=, this] {
+		sendPreparedMessage(history, replyTo, randomId, message, done, fail);
+	});
+	if (held) {
+		return 0;
+	}
 	if (isCreatingTopic(history, replyTo.topicRootId)) {
 		const auto id = ++_requestAutoincrement;
 		const auto creatingId = FullMsgId(

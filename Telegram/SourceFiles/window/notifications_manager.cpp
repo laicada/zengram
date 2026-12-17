@@ -467,7 +467,8 @@ void System::schedule(Data::ItemNotification notification) {
 	const auto item = notification.item;
 	const auto type = notification.type;
 	const auto thread = item->notificationThread();
-	const auto skip = Zengram::IsSenderHidden(item)
+	const auto skip = (Zengram::IsSenderHidden(item)
+		|| Zengram::IsQuietNow(item->history()->peer))
 		? SkipState{ .value = SkipState::Skip }
 		: skipNotification(notification);
 	if (skip.value == SkipState::Skip) {

@@ -41,6 +41,9 @@ until you turn it on.
   from their profile menu.
 - **Online alerts:** "Alert when online" in a person's chat or profile menu.
 - **Accounts:** up to 32 accounts, without Premium.
+- **Undo send:** a sent message waits 5 seconds, with "Undo" in a toast.
+- **Quiet hours:** pick chats with "Add to quiet hours" in their menu; their
+  notifications are silent at the time set in Settings (23:00–08:00 at first).
 - **Other:** hide sponsored messages in channels, keep the window on top, and
   see how much time you spent in Zengram today.
 

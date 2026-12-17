@@ -34,6 +34,7 @@ namespace {
 
 const auto kOnlineAlerts = u"online_alerts"_q;
 const auto kHiddenSenders = u"hidden_senders"_q;
+const auto kQuietChats = u"quiet_chats"_q;
 
 // Right after start many users arrive online at once: don't alert then.
 constexpr auto kStartQuietPeriod = crl::time(15000);
@@ -80,6 +81,10 @@ void SetSenderHidden(
 }
 
 } // namespace
+
+bool IsQuietNow(not_null<PeerData*> peer) {
+	return QuietNow() && PeerInList(&peer->session(), kQuietChats, peer->id);
+}
 
 bool IsSenderHidden(not_null<const HistoryItem*> item) {
 	const auto peer = item->history()->peer;
@@ -146,6 +151,31 @@ void FillPeerMenu(
 		not_null<PeerData*> peer,
 		not_null<Window::SessionController*> controller,
 		const Ui::Menu::MenuCallback &addAction) {
+	if (!peer->isSelf()) {
+		const auto session = &peer->session();
+		const auto id = peer->id;
+		const auto quiet = PeerInList(session, kQuietChats, id);
+		addAction(
+			(quiet
+				? Tr("Remove from quiet hours", "Убрать из тихих часов")
+				: Tr("Add to quiet hours", "Добавить в тихие часы")),
+			[=] {
+				SetPeerInList(session, kQuietChats, id, !quiet);
+				controller->showToast(quiet
+					? Tr("Removed from quiet hours.", "Чат убран из тихих часов.")
+					: (Enabled(Option::QuietHours)
+						? Tr(
+							"Quiet hours: %1.",
+							"Тихие часы: %1.")
+						: Tr(
+							"Added. Turn quiet hours on in Settings > Privacy (%1).",
+							"Добавлено. Включите тихие часы в Настройки → Конфиденциальность (%1)."))
+					.arg(FormatMinutes(QuietFrom())
+						+ QString::fromUtf8("–")
+						+ FormatMinutes(QuietTo())));
+			},
+			&st::menuIconMute);
+	}
 	const auto user = peer->asUser();
 	if (!user
 		|| user->isSelf()

@@ -19,6 +19,8 @@ enum class Option {
 	KeepEdits,    // Remember previous versions of edited messages.
 	HideAds,      // Don't request sponsored messages.
 	WindowOnTop,  // Keep the main window above other windows.
+	UndoSend,     // Hold sent messages for 5 seconds, with "Undo".
+	QuietHours,   // Silence chosen chats at night (see QuietFrom/To).
 };
 
 [[nodiscard]] bool Enabled(Option option);
@@ -27,6 +29,15 @@ void SetEnabled(Option option, bool enabled);
 
 // Zengram's own strings are not in the cloud language packs, so they are
 // chosen here: Russian for a Russian interface, else English.
+// Quiet hours, in minutes since midnight. The span may cross midnight.
+[[nodiscard]] int QuietFrom();
+[[nodiscard]] int QuietTo();
+void SetQuietHours(int from, int to);
+[[nodiscard]] rpl::producer<QString> QuietHoursLabel();
+[[nodiscard]] bool QuietNow();
+[[nodiscard]] QString FormatMinutes(int minutes);
+[[nodiscard]] std::optional<int> ParseMinutes(const QString &text);
+
 [[nodiscard]] QString Tr(const char *english, const char *russian);
 
 // Starts app-wide helpers (usage counter, window on top). Safe to call more

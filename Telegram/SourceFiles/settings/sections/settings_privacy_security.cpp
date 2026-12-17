@@ -1141,6 +1141,43 @@ void BuildConfirmationExtensions(SectionBuilder &builder) {
 	builder.addDividerText(tr::lng_settings_edit_extensions_about());
 }
 
+void ZengramQuietHoursBox(not_null<Ui::GenericBox*> box) {
+	using Zengram::Tr;
+
+	box->setTitle(rpl::single(Tr("Quiet hours", "Тихие часы")));
+	const auto from = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		rpl::single(Tr("From (HH:MM)", "С (ЧЧ:ММ)")),
+		Zengram::FormatMinutes(Zengram::QuietFrom())));
+	const auto to = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		rpl::single(Tr("To (HH:MM)", "До (ЧЧ:ММ)")),
+		Zengram::FormatMinutes(Zengram::QuietTo())));
+	Ui::AddDividerText(box->verticalLayout(), rpl::single(Tr(
+		"Chats are added to quiet hours from their menu.",
+		"Чаты добавляются в тихие часы через их меню (⋮).")));
+	box->setFocusCallback([=] {
+		from->setFocusFast();
+	});
+	box->addButton(tr::lng_settings_save(), [=] {
+		const auto fromValue = Zengram::ParseMinutes(from->getLastText());
+		const auto toValue = Zengram::ParseMinutes(to->getLastText());
+		if (!fromValue) {
+			from->showError();
+		} else if (!toValue) {
+			to->showError();
+		} else {
+			Zengram::SetQuietHours(*fromValue, *toValue);
+			box->closeBox();
+		}
+	});
+	box->addButton(tr::lng_cancel(), [=] {
+		box->closeBox();
+	});
+}
+
 void BuildZengramSection(SectionBuilder &builder) {
 	using Zengram::Option;
 	using Zengram::Tr;
@@ -1242,6 +1279,29 @@ void BuildZengramSection(SectionBuilder &builder) {
 		Option::HideAds,
 		Tr("Hide sponsored messages", "Скрывать рекламу в каналах"),
 		{ u"ads"_q, u"sponsored"_q });
+	add(
+		"undo_send",
+		Option::UndoSend,
+		Tr("Undo send (5 seconds)", "Отмена отправки (5 секунд)"),
+		{ u"undo"_q, u"send"_q });
+	add(
+		"quiet_hours",
+		Option::QuietHours,
+		Tr("Quiet hours for chosen chats", "Тихие часы для выбранных чатов"),
+		{ u"quiet"_q, u"night"_q, u"mute"_q });
+	{
+		const auto controller = builder.controller();
+		builder.addButton({
+			.id = u"zengram/quiet_hours_time"_q,
+			.title = rpl::single(Tr("Quiet hours time", "Время тихих часов")),
+			.st = &st::settingsButtonNoIcon,
+			.label = Zengram::QuietHoursLabel(),
+			.onClick = [=] {
+				controller->show(Box(ZengramQuietHoursBox));
+			},
+			.keywords = { u"quiet"_q, u"night"_q },
+		});
+	}
 	add(
 		"window_on_top",
 		Option::WindowOnTop,

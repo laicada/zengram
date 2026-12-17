@@ -39,13 +39,20 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::KeepEdits, "keep_edits", false },
 	OptionInfo{ Option::HideAds, "hide_ads", false },
 	OptionInfo{ Option::WindowOnTop, "window_on_top", false },
+	OptionInfo{ Option::UndoSend, "undo_send", false },
+	OptionInfo{ Option::QuietHours, "quiet_hours", false },
 };
+
+constexpr auto kDefaultQuietFrom = 23 * 60;
+constexpr auto kDefaultQuietTo = 8 * 60;
 
 constexpr auto kUsageTick = crl::time(60 * 1000);
 
 struct State {
 	bool loaded = false;
 	base::flat_map<Option, std::unique_ptr<rpl::variable<bool>>> values;
+	rpl::variable<int> quietFrom = kDefaultQuietFrom;
+	rpl::variable<int> quietTo = kDefaultQuietTo;
 };
 
 [[nodiscard]] State &Instance() {
@@ -73,13 +80,25 @@ void Load(State &state) {
 			info.option,
 			std::make_unique<rpl::variable<bool>>(value));
 	}
+	const auto minutes = [&](const char *key, int byDefault) {
+		const auto value = object.value(QString::fromLatin1(key));
+		const auto result = value.toInt(byDefault);
+		return (result >= 0 && result < 24 * 60) ? result : byDefault;
+	};
+	state.quietFrom = minutes("quiet_from", kDefaultQuietFrom);
+	state.quietTo = minutes("quiet_to", kDefaultQuietTo);
 }
 
-[[nodiscard]] rpl::variable<bool> &Value(Option option) {
+[[nodiscard]] State &Loaded() {
 	auto &state = Instance();
 	if (!state.loaded) {
 		Load(state);
 	}
+	return state;
+}
+
+[[nodiscard]] rpl::variable<bool> &Value(Option option) {
+	auto &state = Loaded();
 	const auto i = state.values.find(option);
 	Assert(i != end(state.values));
 	return *i->second;
@@ -92,6 +111,8 @@ void Save() {
 			QString::fromLatin1(info.key),
 			Value(info.option).current());
 	}
+	object.insert(u"quiet_from"_q, Loaded().quietFrom.current());
+	object.insert(u"quiet_to"_q, Loaded().quietTo.current());
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QSaveFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly)) {
@@ -246,6 +267,70 @@ void SetEnabled(Option option, bool enabled) {
 
 rpl::producer<bool> EnabledValue(Option option) {
 	return Value(option).value();
+}
+
+int QuietFrom() {
+	return Loaded().quietFrom.current();
+}
+
+int QuietTo() {
+	return Loaded().quietTo.current();
+}
+
+void SetQuietHours(int from, int to) {
+	auto &state = Loaded();
+	state.quietFrom = from;
+	state.quietTo = to;
+	Save();
+}
+
+rpl::producer<QString> QuietHoursLabel() {
+	auto &state = Loaded();
+	return rpl::combine(
+		state.quietFrom.value(),
+		state.quietTo.value()
+	) | rpl::map([](int from, int to) {
+		return FormatMinutes(from) + QString::fromUtf8(" – ") + FormatMinutes(to);
+	});
+}
+
+bool QuietNow() {
+	if (!Enabled(Option::QuietHours)) {
+		return false;
+	}
+	const auto time = QTime::currentTime();
+	const auto now = time.hour() * 60 + time.minute();
+	const auto from = QuietFrom();
+	const auto to = QuietTo();
+	return (from <= to)
+		? (now >= from && now < to)
+		: (now >= from || now < to);
+}
+
+QString FormatMinutes(int minutes) {
+	return u"%1:%2"_q
+		.arg(minutes / 60, 2, 10, QChar('0'))
+		.arg(minutes % 60, 2, 10, QChar('0'));
+}
+
+std::optional<int> ParseMinutes(const QString &text) {
+	const auto parts = text.trimmed().split(':');
+	if (parts.size() != 2) {
+		return std::nullopt;
+	}
+	auto okHours = false;
+	auto okMinutes = false;
+	const auto hours = parts[0].trimmed().toInt(&okHours);
+	const auto minutes = parts[1].trimmed().toInt(&okMinutes);
+	if (!okHours
+		|| !okMinutes
+		|| hours < 0
+		|| hours > 23
+		|| minutes < 0
+		|| minutes > 59) {
+		return std::nullopt;
+	}
+	return hours * 60 + minutes;
 }
 
 QString Tr(const char *english, const char *russian) {
