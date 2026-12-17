@@ -1987,6 +1987,11 @@ release:
     buildTd Release
 """)
 
+# Zengram: tinyasr and tinylid below are sources of tdesktop_rust too, but
+# the prune did not keep them, so a cache saved after a failed run could not
+# rebuild tdesktop_rust. libraries_prune.sh keeps them now, and their
+# "version: 2" re-clones them once over such a cache.
+#
 # Neither this stage nor wallet-engine below builds anything any more: they
 # are the sources tdesktop_rust compiles. The CI prune used to strip both
 # down to their headers while their stage keys stayed valid, leaving a cache
@@ -2025,6 +2030,7 @@ win_mac:
 tinyasrRevision = 'e034289132667fa8e87dd8d474a4dc59d447b2dc'
 tinylidRevision = 'dc720ee2289ff0cbf5959a888294be1b928ac072'
 stage('tinyasr', """
+version: 2
     git init tinyasr
     cd tinyasr
     git remote add origin https://github.com/dkaraush/tinyasr.git
@@ -2034,6 +2040,7 @@ stage('tinyasr', """
 """)
 
 stage('tinylid', """
+version: 2
     git init tinylid
     cd tinylid
     git remote add origin https://github.com/dkaraush/tinylid.git
