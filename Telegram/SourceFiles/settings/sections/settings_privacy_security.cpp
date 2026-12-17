@@ -1230,6 +1230,31 @@ void BuildZengramSection(SectionBuilder &builder) {
 		"«удалено». Прошлые версии изменённых сообщений — в меню "
 		"сообщения, пункт «История правок». Работает для сообщений, "
 		"загруженных, пока Zengram открыт, и хранится до выхода из него.")));
+
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/other"_q,
+		.title = rpl::single(Tr("Zengram: other", "Zengram: разное")),
+		.keywords = { u"ads"_q, u"window"_q, u"time"_q, u"zengram"_q },
+	});
+	add(
+		"hide_ads",
+		Option::HideAds,
+		Tr("Hide sponsored messages", "Скрывать рекламу в каналах"),
+		{ u"ads"_q, u"sponsored"_q });
+	add(
+		"window_on_top",
+		Option::WindowOnTop,
+		Tr("Keep window on top", "Окно поверх всех окон"),
+		{ u"window"_q, u"top"_q });
+	builder.addButton({
+		.id = u"zengram/usage_today"_q,
+		.title = rpl::single(Tr("Time in Zengram today", "Сегодня в Zengram")),
+		.st = &st::settingsButtonNoIcon,
+		.label = Zengram::UsageTodayValue() | rpl::map(Zengram::FormatUsage),
+		.keywords = { u"time"_q, u"usage"_q },
+	});
+	builder.addSkip();
 }
 
 void BuildPrivacySecuritySectionContent(SectionBuilder &builder) {

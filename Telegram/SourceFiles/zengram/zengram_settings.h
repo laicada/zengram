@@ -17,6 +17,8 @@ enum class Option {
 	GhostStories, // Don't mark stories as viewed.
 	KeepDeleted,  // Keep messages that others delete.
 	KeepEdits,    // Remember previous versions of edited messages.
+	HideAds,      // Don't request sponsored messages.
+	WindowOnTop,  // Keep the main window above other windows.
 };
 
 [[nodiscard]] bool Enabled(Option option);
@@ -26,5 +28,13 @@ void SetEnabled(Option option, bool enabled);
 // Zengram's own strings are not in the cloud language packs, so they are
 // chosen here: Russian for a Russian interface, else English.
 [[nodiscard]] QString Tr(const char *english, const char *russian);
+
+// Starts app-wide helpers (usage counter, window on top). Safe to call more
+// than once.
+void StartApp();
+
+// Seconds of active use today, updated every minute.
+[[nodiscard]] rpl::producer<int> UsageTodayValue();
+[[nodiscard]] QString FormatUsage(int seconds);
 
 } // namespace Zengram

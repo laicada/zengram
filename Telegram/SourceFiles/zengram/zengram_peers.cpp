@@ -45,6 +45,8 @@ void AlertOnline(not_null<UserData*> user) {
 } // namespace
 
 void StartSession(not_null<Main::Session*> session) {
+	StartApp();
+
 	struct State {
 		base::flat_set<PeerId> online;
 		crl::time started = 0;

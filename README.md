@@ -38,6 +38,8 @@ until you turn it on.
   scheduled message, so Telegram reminds you on every device.
 - **Online alerts:** "Alert when online" in a person's chat or profile menu.
 - **Accounts:** up to 32 accounts, without Premium.
+- **Other:** hide sponsored messages in channels, keep the window on top, and
+  see how much time you spent in Zengram today.
 
 Deleted messages and edit history cover messages loaded while Zengram runs and
 are kept until it quits. Some of these options go against the Telegram API
