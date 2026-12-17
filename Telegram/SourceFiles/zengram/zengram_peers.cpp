@@ -10,7 +10,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "data/data_changes.h"
 #include "data/data_peer.h"
+#include "data/data_session.h"
 #include "data/data_user.h"
+#include "history/history.h"
+#include "history/history_item.h"
+#include "history/view/history_view_element.h"
+#include "ui/widgets/popup_menu.h"
 #include "main/main_session.h"
 #include "ui/layers/show.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
@@ -28,6 +33,7 @@ namespace Zengram {
 namespace {
 
 const auto kOnlineAlerts = u"online_alerts"_q;
+const auto kHiddenSenders = u"hidden_senders"_q;
 
 // Right after start many users arrive online at once: don't alert then.
 constexpr auto kStartQuietPeriod = crl::time(15000);
@@ -42,7 +48,71 @@ void AlertOnline(not_null<UserData*> user) {
 	QApplication::alert(window->widget());
 }
 
+// Rebuilds the views of a sender's messages in loaded groups.
+void RefreshSender(not_null<Main::Session*> session, PeerId sender) {
+	auto items = std::vector<not_null<HistoryItem*>>();
+	const auto owner = &session->data();
+	owner->enumerateGroups([&](not_null<PeerData*> peer) {
+		const auto history = owner->historyLoaded(peer);
+		if (!history) {
+			return;
+		}
+		for (const auto &block : history->blocks) {
+			for (const auto &view : block->messages) {
+				const auto item = view->data();
+				if (item->from()->id == sender) {
+					items.push_back(item);
+				}
+			}
+		}
+	});
+	for (const auto &item : items) {
+		owner->requestItemViewRefresh(item);
+	}
+}
+
+void SetSenderHidden(
+		not_null<Main::Session*> session,
+		PeerId sender,
+		bool hidden) {
+	SetPeerInList(session, kHiddenSenders, sender, hidden);
+	RefreshSender(session, sender);
+}
+
 } // namespace
+
+bool IsSenderHidden(not_null<const HistoryItem*> item) {
+	const auto peer = item->history()->peer;
+	if (peer->isUser() || peer->isBroadcast() || item->out()) {
+		return false;
+	}
+	return PeerInList(
+		&item->history()->session(),
+		kHiddenSenders,
+		item->from()->id);
+}
+
+void AddHideSenderAction(
+		not_null<Ui::PopupMenu*> menu,
+		not_null<HistoryItem*> item) {
+	const auto peer = item->history()->peer;
+	const auto from = item->from();
+	if (peer->isUser()
+		|| peer->isBroadcast()
+		|| item->out()
+		|| from == peer
+		|| !from->isUser()
+		|| item->isService()) {
+		return;
+	}
+	const auto session = &item->history()->session();
+	const auto id = from->id;
+	menu->addAction(
+		Tr("Hide messages from %1", "Скрыть сообщения от %1").arg(
+			from->shortName()),
+		[=] { SetSenderHidden(session, id, true); },
+		&st::menuIconBlock);
+}
 
 void StartSession(not_null<Main::Session*> session) {
 	StartApp();
@@ -85,6 +155,12 @@ void FillPeerMenu(
 	}
 	const auto session = &user->session();
 	const auto id = user->id;
+	if (PeerInList(session, kHiddenSenders, id)) {
+		addAction(
+			Tr("Show their messages in groups", "Показывать его сообщения в группах"),
+			[=] { SetSenderHidden(session, id, false); },
+			&st::menuIconShowAll);
+	}
 	const auto on = PeerInList(session, kOnlineAlerts, id);
 	addAction(
 		(on

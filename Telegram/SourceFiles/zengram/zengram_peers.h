@@ -7,10 +7,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 class PeerData;
+class HistoryItem;
 
 namespace Main {
 class Session;
 } // namespace Main
+
+namespace Ui {
+class PopupMenu;
+} // namespace Ui
 
 namespace Ui::Menu {
 struct MenuCallback;
@@ -30,5 +35,11 @@ void FillPeerMenu(
 	not_null<PeerData*> peer,
 	not_null<Window::SessionController*> controller,
 	const Ui::Menu::MenuCallback &addAction);
+
+// Local mute: messages from these people are hidden in groups, only here.
+[[nodiscard]] bool IsSenderHidden(not_null<const HistoryItem*> item);
+void AddHideSenderAction(
+	not_null<Ui::PopupMenu*> menu,
+	not_null<HistoryItem*> item);
 
 } // namespace Zengram

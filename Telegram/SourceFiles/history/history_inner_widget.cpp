@@ -134,6 +134,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_history.h"
+#include "zengram/zengram_peers.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_menu_icons.h"
@@ -3792,6 +3793,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					item,
 					controller->uiShow());
 				Zengram::AddRemindAction(_menu, item, controller->uiShow());
+				Zengram::AddHideSenderAction(_menu, item);
 			}
 		}
 		if (!actionText.isEmpty()) {

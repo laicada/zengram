@@ -36,6 +36,9 @@ until you turn it on.
   menu, under "Edit history".
 - **Remind me:** in the message menu; the message goes to Saved Messages as a
   scheduled message, so Telegram reminds you on every device.
+- **Hide a person in groups:** "Hide messages from …" in the message menu
+  hides their messages and notifications in all groups, only for you. Undo it
+  from their profile menu.
 - **Online alerts:** "Alert when online" in a person's chat or profile menu.
 - **Accounts:** up to 32 accounts, without Premium.
 - **Other:** hide sponsored messages in channels, keep the window on top, and
