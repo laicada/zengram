@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_response.h"
 #include "mtproto/mtproto_dc_options.h"
 #include "mtproto/connection_abstract.h"
+#include "mtproto/connection_tcp.h"
 #include "base/random.h"
 #include "base/qthelp_url.h"
 #include "base/openssl_help.h"
@@ -220,20 +221,46 @@ void SessionPrivate::appendTestConnection(
 		const QString &ip,
 		int port,
 		const bytes::vector &protocolSecret) {
-	QWriteLocker lock(&_stateMutex);
-
 	const auto priority = (qthelp::is_ipv6(ip) ? (OptionPreferIPv6.value() ? 2 : 0) : 1)
 		+ (protocol == DcOptions::Variants::Tcp ? 1 : 0)
 		+ (protocolSecret.empty() ? 0 : 1);
-	_testConnections.push_back({
+	appendTestConnection(
 		AbstractConnection::Create(
 			_instance,
 			protocol,
 			thread(),
 			protocolSecret,
 			_options->proxy),
-		priority
-	});
+		priority,
+		ip,
+		port,
+		protocolSecret);
+}
+
+void SessionPrivate::appendWebSocketTestConnection(
+		const WebSocketRoute &route) {
+	auto connection = ConnectionPointer::New<TcpConnection>(
+		_instance,
+		thread(),
+		_options->proxy);
+	static_cast<TcpConnection*>(connection.get())->setWebSocketRoute(route);
+	appendTestConnection(
+		std::move(connection),
+		0,
+		route.address,
+		route.port,
+		{});
+}
+
+void SessionPrivate::appendTestConnection(
+		ConnectionPointer connection,
+		int priority,
+		const QString &ip,
+		int port,
+		const bytes::vector &protocolSecret) {
+	QWriteLocker lock(&_stateMutex);
+
+	_testConnections.push_back({ std::move(connection), priority });
 	const auto weak = _testConnections.back().data.get();
 	connect(weak, &AbstractConnection::error, [=](int errorCode) {
 		onError(weak, errorCode);
@@ -1116,6 +1143,15 @@ void SessionPrivate::connectToServer(bool afterConfig) {
 						endpoint.port,
 						endpoint.secret);
 				}
+			}
+		}
+		if (_options->proxy.type == ProxyData::Type::None
+			&& _currentDcType != DcType::Cdn
+			&& (WebSocketBypassPreferred()
+				|| _retryTimeout > 1
+				|| _waitForConnected > kMinConnectedTimeout)) {
+			for (const auto &route : WebSocketRoutes(getProtocolDcId())) {
+				appendWebSocketTestConnection(route);
 			}
 		}
 	}
@@ -2497,6 +2533,7 @@ void SessionPrivate::onConnected(
 		_waitForBetterTimer.cancel();
 		_connection = std::move(i->data);
 		_testConnections.clear();
+		SetWebSocketBypassPreferred(_connection->tag() == u"WebSocket"_q);
 		checkAuthKey();
 	}
 }
@@ -2533,6 +2570,7 @@ void SessionPrivate::confirmBestConnection() {
 
 	_connection = std::move(i->data);
 	_testConnections.clear();
+	SetWebSocketBypassPreferred(_connection->tag() == u"WebSocket"_q);
 
 	checkAuthKey();
 }

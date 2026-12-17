@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "mtproto/connection_abstract.h"
 #include "mtproto/mtproto_auth_key.h"
+#include "mtproto/websocket_bypass.h"
 
 namespace MTP {
 namespace details {
@@ -23,6 +24,8 @@ public:
 		const ProxyData &proxy);
 
 	ConnectionPointer clone(const ProxyData &proxy) override;
+	void setWebSocketRoute(const WebSocketRoute &route);
+	[[nodiscard]] bool webSocket() const;
 
 	crl::time pingTime() const override;
 	crl::time fullConnectTimeout() const override;
@@ -64,6 +67,7 @@ private:
 
 	const not_null<Instance*> _instance;
 	std::unique_ptr<AbstractSocket> _socket;
+	std::optional<WebSocketRoute> _webSocketRoute;
 	bool _connectionStarted = false;
 
 	int _offsetBytes = 0;

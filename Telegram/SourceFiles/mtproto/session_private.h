@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_dc_options.h"
 #include "mtproto/connection_abstract.h"
 #include "mtproto/facade.h"
+#include "mtproto/websocket_bypass.h"
 #include "base/timer.h"
 
 namespace MTP {
@@ -151,6 +152,13 @@ private:
 
 	void appendTestConnection(
 		DcOptions::Variants::Protocol protocol,
+		const QString &ip,
+		int port,
+		const bytes::vector &protocolSecret);
+	void appendWebSocketTestConnection(const WebSocketRoute &route);
+	void appendTestConnection(
+		ConnectionPointer connection,
+		int priority,
 		const QString &ip,
 		int port,
 		const bytes::vector &protocolSecret);
