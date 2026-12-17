@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "storage/storage_account.h"
 #include "ui/layers/show.h"
+#include "zengram/zengram_settings.h"
 
 namespace Data {
 namespace {
@@ -1439,6 +1440,9 @@ void Stories::toggleHidden(
 void Stories::sendMarkAsReadRequest(
 		not_null<PeerData*> peer,
 		StoryId tillId) {
+	if (Zengram::Enabled(Zengram::Option::GhostStories)) {
+		return;
+	}
 	const auto peerId = peer->id;
 	_markReadRequests.emplace(peerId);
 	const auto finish = [=] {
@@ -1484,6 +1488,9 @@ void Stories::sendMarkAsReadRequests() {
 
 void Stories::sendIncrementViewsRequests() {
 	if (_incrementViewsPending.empty()) {
+		return;
+	} else if (Zengram::Enabled(Zengram::Option::GhostStories)) {
+		_incrementViewsPending.clear();
 		return;
 	}
 	struct Prepared {

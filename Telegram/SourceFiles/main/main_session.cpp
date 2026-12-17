@@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_layers.h"
 
 #include "chat_helpers/spellchecker_common.h"
+#include "zengram/zengram_peers.h"
 
 namespace Main {
 namespace {
@@ -274,6 +275,7 @@ Session::Session(
 
 	Core::App().downloadManager().trackSession(this);
 	Tgw::StartStorage(this);
+	Zengram::StartSession(this);
 
 	appConfig().value(
 	) | rpl::on_next([=] {

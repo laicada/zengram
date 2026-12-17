@@ -2931,6 +2931,16 @@ PRIVATE
     window/themes/window_themes_embedded.h
     window/themes/window_themes_generate_name.cpp
     window/themes/window_themes_generate_name.h
+    zengram/zengram_account.cpp
+    zengram/zengram_account.h
+    zengram/zengram_history.cpp
+    zengram/zengram_history.h
+    zengram/zengram_peers.cpp
+    zengram/zengram_peers.h
+    zengram/zengram_send.cpp
+    zengram/zengram_send.h
+    zengram/zengram_settings.cpp
+    zengram/zengram_settings.h
     apiwrap.cpp
     apiwrap.h
     config.h

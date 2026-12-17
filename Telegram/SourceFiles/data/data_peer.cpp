@@ -50,6 +50,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/main_window.h" // Window::LogoNoMargin.
 #include "window/notifications_manager.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_peers.h"
 
 #include <QtGui/QPainter>
 
@@ -320,6 +321,9 @@ void PeerData::updateNameDelayed(
 		} else if (isChat()) {
 			return;
 		}
+	}
+	if (_nameVersion > 1) {
+		Zengram::RememberNameChange(this, newName, newUsername);
 	}
 	_name = newName;
 	invalidateEmptyUserpic();
