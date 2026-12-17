@@ -23,6 +23,22 @@ upstream: see [LICENSE](LICENSE) and [LEGAL](LEGAL).
   (`DESKTOP_APP_DISABLE_CRASH_REPORTS=ON`). New versions come from this
   repository's Releases.
 
+## Zengram features
+
+Settings → Privacy and Security has the Zengram sections. Every option is off
+until you turn it on.
+
+- **Ghost mode:** don't send read receipts, always appear offline, don't send
+  "typing...", view stories without marking them as viewed.
+- **Deleted messages:** messages that others delete stay in the chat with the
+  "deleted" mark.
+- **Edit history:** previous versions of an edited message are in its context
+  menu, under "Edit history".
+
+Deleted messages and edit history cover messages loaded while Zengram runs and
+are kept until it quits. Some of these options go against the Telegram API
+Terms of Service; use them at your own risk.
+
 ## Download
 
 Get `Zengram-setup-x64-<version>.exe` (installer) or

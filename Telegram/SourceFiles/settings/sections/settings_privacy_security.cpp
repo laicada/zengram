@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rect.h"
 #include "ui/vertical_list.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
@@ -1140,6 +1141,97 @@ void BuildConfirmationExtensions(SectionBuilder &builder) {
 	builder.addDividerText(tr::lng_settings_edit_extensions_about());
 }
 
+void BuildZengramSection(SectionBuilder &builder) {
+	using Zengram::Option;
+	using Zengram::Tr;
+
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/privacy"_q,
+		.title = rpl::single(Tr("Zengram: ghost mode", "Zengram: режим «призрак»")),
+		.keywords = { u"ghost"_q, u"zengram"_q, u"privacy"_q },
+	});
+
+	const auto add = [&](
+			const char *id,
+			Option option,
+			QString title,
+			QStringList keywords) {
+		const auto toggle = builder.addButton({
+			.id = u"zengram/"_q + QString::fromLatin1(id),
+			.title = rpl::single(title),
+			.st = &st::settingsButtonNoIcon,
+			.toggled = Zengram::EnabledValue(option),
+			.keywords = std::move(keywords),
+		});
+		if (toggle) {
+			toggle->toggledChanges(
+			) | rpl::filter([=](bool enabled) {
+				return (enabled != Zengram::Enabled(option));
+			}) | rpl::on_next([=](bool enabled) {
+				Zengram::SetEnabled(option, enabled);
+			}, toggle->lifetime());
+		}
+	};
+	add(
+		"ghost_read",
+		Option::GhostRead,
+		Tr("Don't send read receipts", "Не отправлять «прочитано»"),
+		{ u"ghost"_q, u"read"_q });
+	add(
+		"ghost_online",
+		Option::GhostOnline,
+		Tr("Always appear offline", "Всегда «не в сети»"),
+		{ u"ghost"_q, u"online"_q, u"offline"_q });
+	add(
+		"ghost_typing",
+		Option::GhostTyping,
+		Tr("Don't send \"typing...\"", "Не показывать «печатает…»"),
+		{ u"ghost"_q, u"typing"_q });
+	add(
+		"ghost_stories",
+		Option::GhostStories,
+		Tr("View stories anonymously", "Смотреть истории незаметно"),
+		{ u"ghost"_q, u"stories"_q });
+
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Chats you open still look read here, but senders keep seeing "
+		"them as unread. Other Telegram apps on your account are not "
+		"affected.",
+		"Открытые чаты у вас выглядят прочитанными, но собеседник "
+		"по-прежнему видит сообщения непрочитанными. На другие "
+		"приложения Telegram с вашим аккаунтом это не влияет.")));
+
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/history"_q,
+		.title = rpl::single(Tr("Zengram: message history", "Zengram: история сообщений")),
+		.keywords = { u"deleted"_q, u"edited"_q, u"zengram"_q },
+	});
+	add(
+		"keep_deleted",
+		Option::KeepDeleted,
+		Tr("Keep deleted messages", "Сохранять удалённые сообщения"),
+		{ u"deleted"_q, u"messages"_q });
+	add(
+		"keep_edits",
+		Option::KeepEdits,
+		Tr("Keep edit history", "Сохранять историю правок"),
+		{ u"edited"_q, u"history"_q });
+
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Messages that others delete stay in the chat with the "
+		"\"deleted\" mark. Previous versions of edited messages are in "
+		"the message menu. Both work for messages loaded while Zengram is "
+		"running, and are kept until you quit it.",
+		"Сообщения, которые удалил собеседник, остаются в чате с пометкой "
+		"«удалено». Прошлые версии изменённых сообщений — в меню "
+		"сообщения, пункт «История правок». Работает для сообщений, "
+		"загруженных, пока Zengram открыт, и хранится до выхода из него.")));
+}
+
 void BuildPrivacySecuritySectionContent(SectionBuilder &builder) {
 	auto updateOnTick = rpl::single(
 	) | rpl::then(base::timer_each(kUpdateTimeout));
@@ -1149,6 +1241,7 @@ void BuildPrivacySecuritySectionContent(SectionBuilder &builder) {
 
 	BuildSecuritySection(builder, trigger());
 	BuildPrivacySection(builder);
+	BuildZengramSection(builder);
 	BuildArchiveAndMuteSection(builder);
 	BuildBotsAndWebsitesSection(builder);
 	BuildConfirmationExtensions(builder);

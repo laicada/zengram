@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_ton_connect.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_history.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
@@ -2451,6 +2452,9 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 		return;
 	}
 	history()->session().ephemeralMessages().revertAnchored(this);
+	if (!isEditingMedia()) {
+		Zengram::RememberEdit(this, edition.textWithEntities);
+	}
 
 	int keyboardTop = -1;
 	//if (!pendingResize()) {// #TODO edit bot message

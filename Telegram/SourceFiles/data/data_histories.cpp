@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_page.h"
 #include "main/main_session.h"
 #include "window/notifications_manager.h"
+#include "zengram/zengram_settings.h"
 
 namespace Data {
 namespace {
@@ -758,6 +759,13 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
 	state.sentReadDone = false;
 	DEBUG_LOG(("Reading: sending request now with till %1."
 		).arg(tillId.bare));
+	if (Zengram::Enabled(Zengram::Option::GhostRead)) {
+		// Zengram ghost mode: read locally, tell the server nothing.
+		state.sentReadDone = true;
+		state.sentReadTill = 0;
+		history->validateMonoAndForumUnread(tillId);
+		return;
+	}
 	sendRequest(history, RequestType::ReadInbox, [=](Fn<void()> finish) {
 		DEBUG_LOG(("Reading: sending request invoked with till %1."
 			).arg(tillId.bare));

@@ -116,6 +116,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "window/window_peer_menu_contact.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_history.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -2035,6 +2036,10 @@ void FillContextMenuItems(
 			}
 		}
 		Tgw::AddLogAction(result, view, list->controller()->uiShow());
+		Zengram::AddEditHistoryAction(
+			result,
+			view->data(),
+			list->controller()->uiShow());
 	}
 
 	AddCopyLinkAction(result, link);
