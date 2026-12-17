@@ -96,6 +96,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_session.h"
 #include "wallet/wallet_transfer_messages.h"
 #include "window/notifications_manager.h"
+#include "zengram/zengram_history.h"
 
 #include <QtCore/QMimeData>
 
@@ -3456,6 +3457,9 @@ void Session::processMessagesDeleted(
 	for (const auto &messageId : data) {
 		const auto i = list ? list->find(messageId.v) : Messages::iterator();
 		if (list && i != list->end()) {
+			if (Zengram::KeepDeletedMessage(i->second)) {
+				continue;
+			}
 			const auto history = i->second->history();
 			history->rememberDeletedMessage(messageId.v);
 			toDestroy.push_back(i->second);
@@ -3483,6 +3487,9 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 	auto historiesToCheck = base::flat_set<not_null<History*>>();
 	for (const auto &messageId : data) {
 		if (const auto item = nonChannelMessage(messageId.v)) {
+			if (Zengram::KeepDeletedMessage(item)) {
+				continue;
+			}
 			const auto history = item->history();
 			toDestroy.push_back(item);
 			historiesToCheck.emplace(history);

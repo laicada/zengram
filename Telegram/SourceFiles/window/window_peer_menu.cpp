@@ -131,6 +131,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu_contact.h"
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_peers.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -1998,6 +1999,9 @@ void Filler::fillHistoryActions() {
 	addToggleMuteSubmenu(true);
 	addCreateTopic();
 	addInfo();
+	if (_peer) {
+		Zengram::FillPeerMenu(_peer, _controller, _addAction);
+	}
 	addViewAsTopics();
 	addManageChat();
 	addPostStory();
@@ -2025,6 +2029,9 @@ void Filler::fillProfileActions() {
 	addNewContact();
 	addShareContact();
 	addEditContact();
+	if (_peer) {
+		Zengram::FillPeerMenu(_peer, _controller, _addAction);
+	}
 	addBotToGroup();
 	addNewMembers();
 	addSendGift();
