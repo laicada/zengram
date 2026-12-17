@@ -221,6 +221,23 @@ jobs:
           set SKIP_DUMPSYMS=1
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
 
+      # Compiling Zengram takes longer than one run may last. The build tree is
+      # cached when a run stops, and the next run continues with it: sources
+      # get an old timestamp, so Ninja only rebuilds what is not compiled yet.
+      - name: Restore build cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}\out
+          key: win64-out-${{ env.CACHE_KEY }}-none
+          restore-keys: win64-out-${{ env.CACHE_KEY }}-
+
+      - name: Age sources.
+        shell: bash
+        run: |
+          cd "$TBUILD/$REPO_NAME"
+          git ls-files -z | xargs -0 touch -c -t 200001010000
+          git submodule foreach --quiet --recursive 'git ls-files -z | xargs -0 touch -c -t 200001010000'
+
       - name: Configure.
         env:
           API_ID: ${{ secrets.ZENGRAM_API_ID }}
@@ -229,18 +246,70 @@ jobs:
           if "%API_ID%"=="" (echo ::error::Secret ZENGRAM_API_ID is not set & exit /b 1)
           if "%API_HASH%"=="" (echo ::error::Secret ZENGRAM_API_HASH is not set & exit /b 1)
           cd %TBUILD%\%REPO_NAME%\Telegram
-          call configure.bat x64 ^
+          call configure.bat ^
+            -G "Ninja Multi-Config" ^
             -D TDESKTOP_API_ID=%API_ID% ^
             -D TDESKTOP_API_HASH=%API_HASH% ^
             -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
       - name: Build.
-        timeout-minutes: 300
+        id: build
+        timeout-minutes: 270
+        continue-on-error: true
+        shell: pwsh
         run: |
-          cd %TBUILD%\%REPO_NAME%
-          cmake --build out --config Release --parallel --target Telegram
+          cd "$env:TBUILD\$env:REPO_NAME"
+          & cmd /c "cmake --build out --config Release --parallel --target Telegram 2>&1" | Tee-Object -FilePath "$env:RUNNER_TEMP\build.log"
+          exit $LASTEXITCODE
+
+      - name: Save build cache.
+        if: always() && steps.build.outcome == 'failure'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}\out
+          key: win64-out-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Drop old build caches.
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: win64-out-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          DONE: ${{ steps.build.outcome == 'success' }}
+        run: |
+          # Keep only the newest build tree (none once Zengram is built), so
+          # it does not push the library cache out of the 10 GB limit.
+          gh cache list --repo "$GITHUB_REPOSITORY" --key win64-out- --limit 100 --json key --jq '.[].key' |
+          while read -r key; do
+            if [ "$DONE" = "true" ] || [ "$key" != "$KEEP" ]; then
+              gh cache delete "$key" --repo "$GITHUB_REPOSITORY" || true
+            fi
+          done
+
+      - name: Continue or report.
+        if: always() && steps.build.outcome == 'failure'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHAIN: ${{ github.event.inputs.chain || '0' }}
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          if grep -q "^FAILED:" "$LOG"; then
+            { grep -n "^FAILED:\| error \|error C\|error LNK" "$LOG" | head -n 25; echo "== tail =="; tail -n 40 "$LOG"; } | tr -d '\r' | cut -c1-300 > "$RUNNER_TEMP/report.txt"
+            MSG=$(sed -e 's/%/%25/g' "$RUNNER_TEMP/report.txt" | awk 'BEGIN{ORS="%0A"} {print}')
+            echo "::error title=Build log::$MSG"
+            { echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$CHAIN" -lt "$MAX_CHAIN" ]; then
+            NEXT=$((CHAIN + 1))
+            echo "Zengram is not compiled yet, the build tree is cached. Starting run $NEXT of at most $MAX_CHAIN."
+            gh workflow run windows.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f chain=$NEXT
+          else
+            echo "::error::Build did not finish within $MAX_CHAIN runs."
+          fi
+          exit 1
 
       - name: Version.
         id: version
