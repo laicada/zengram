@@ -36,6 +36,12 @@ void FillPeerMenu(
 	not_null<Window::SessionController*> controller,
 	const Ui::Menu::MenuCallback &addAction);
 
+// Name history: called before a known user's name or username changes.
+void RememberNameChange(
+	not_null<PeerData*> peer,
+	const QString &newName,
+	const QString &newUsername);
+
 // Quiet hours: notifications from these chats are silenced on schedule.
 [[nodiscard]] bool IsQuietNow(not_null<PeerData*> peer);
 

@@ -15,6 +15,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/view/history_view_element.h"
+#include "lang/lang_keys.h"
+#include "ui/layers/generic_box.h"
+#include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 #include "main/main_session.h"
 #include "ui/layers/show.h"
@@ -27,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtWidgets/QApplication>
 
+#include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 
 namespace Zengram {
@@ -35,6 +39,24 @@ namespace {
 const auto kOnlineAlerts = u"online_alerts"_q;
 const auto kHiddenSenders = u"hidden_senders"_q;
 const auto kQuietChats = u"quiet_chats"_q;
+const auto kNameHistory = u"name_history"_q;
+
+[[nodiscard]] QString NameWithUsername(
+		const QString &name,
+		const QString &username) {
+	return username.isEmpty() ? name : (name + u" (@"_q + username + ')');
+}
+
+void NameHistoryBox(not_null<Ui::GenericBox*> box, QString text) {
+	box->setTitle(rpl::single(Tr("Name history", "История имён")));
+	box->setWidth(st::boxWideWidth);
+	const auto label = box->addRow(
+		object_ptr<Ui::FlatLabel>(box, text, st::boxLabel));
+	label->setSelectable(true);
+	box->addButton(tr::lng_close(), [=] {
+		box->closeBox();
+	});
+}
 
 // Right after start many users arrive online at once: don't alert then.
 constexpr auto kStartQuietPeriod = crl::time(15000);
@@ -81,6 +103,36 @@ void SetSenderHidden(
 }
 
 } // namespace
+
+void RememberNameChange(
+		not_null<PeerData*> peer,
+		const QString &newName,
+		const QString &newUsername) {
+	const auto user = peer->asUser();
+	if (!user || user->isSelf() || peer->name().isEmpty()) {
+		return;
+	}
+	const auto was = NameWithUsername(
+		peer->name(),
+		user->editableUsername());
+	const auto now = NameWithUsername(newName, newUsername);
+	if (was == now) {
+		return;
+	}
+	const auto session = &peer->session();
+	const auto key = QString::number(peer->id.value);
+	const auto old = Text(session, kNameHistory, key);
+	const auto line = QDate::currentDate().toString(u"dd.MM.yyyy"_q)
+		+ u": "_q
+		+ was
+		+ QString::fromUtf8(" → ")
+		+ now;
+	SetText(
+		session,
+		kNameHistory,
+		key,
+		old.isEmpty() ? line : (old + '\n' + line));
+}
 
 bool IsQuietNow(not_null<PeerData*> peer) {
 	return QuietNow() && PeerInList(&peer->session(), kQuietChats, peer->id);
@@ -190,6 +242,13 @@ void FillPeerMenu(
 			Tr("Show their messages in groups", "Показывать его сообщения в группах"),
 			[=] { SetSenderHidden(session, id, false); },
 			&st::menuIconShowAll);
+	}
+	const auto names = Text(session, kNameHistory, QString::number(id.value));
+	if (!names.isEmpty()) {
+		addAction(
+			Tr("Name history", "История имён"),
+			[=] { controller->show(Box(NameHistoryBox, names)); },
+			&st::menuIconEdit);
 	}
 	const auto on = PeerInList(session, kOnlineAlerts, id);
 	addAction(

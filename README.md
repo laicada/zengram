@@ -39,6 +39,8 @@ until you turn it on.
 - **Hide a person in groups:** "Hide messages from …" in the message menu
   hides their messages and notifications in all groups, only for you. Undo it
   from their profile menu.
+- **Name history:** when someone changes their name or username while
+  Zengram runs, the change is saved; "Name history" in their menu shows it.
 - **Online alerts:** "Alert when online" in a person's chat or profile menu.
 - **Accounts:** up to 32 accounts, without Premium.
 - **Undo send:** a sent message waits 5 seconds, with "Undo" in a toast.
