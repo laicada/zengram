@@ -117,6 +117,21 @@ jobs:
           key: win64-libs-${{ env.CACHE_KEY }}-none
           restore-keys: win64-libs-${{ env.CACHE_KEY }}-
 
+      # A cache saved before libraries_prune.sh kept tinyasr and tinylid has
+      # their stages marked done without their sources, so tdesktop_rust
+      # cannot rebuild. Forget such stages: prepare.py then clones them again.
+      - name: Repair pruned Rust sources.
+        shell: bash
+        run: |
+          cd "$LibrariesPath" 2>/dev/null || exit 0
+          for crate in tinyasr tinylid; do
+            if [ -f "cache_keys/$crate" ] && [ ! -f "$crate/Cargo.toml" ]; then
+              echo "Re-cloning $crate: its sources were pruned."
+              rm -f "cache_keys/$crate"
+              rm -rf "$crate"
+            fi
+          done
+
       - name: Fingerprint before.
         id: before
         shell: bash
