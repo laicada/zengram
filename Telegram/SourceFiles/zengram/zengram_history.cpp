@@ -6,8 +6,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "zengram/zengram_history.h"
 
+#include "api/api_common.h"
+#include "apiwrap.h"
 #include "base/unixtime.h"
+#include "chat_helpers/compose/compose_show.h"
+#include "history/view/history_view_schedule_box.h"
+#include "menu/menu_send.h"
 #include "data/data_session.h"
+#include "data/data_user.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_components.h"
@@ -150,6 +156,49 @@ void AddEditHistoryAction(
 	menu->addAction(Tr("Edit history", "История правок"), [=] {
 		show->showBox(Box(EditHistoryBox, versions, current));
 	}, &st::menuIconEdit);
+}
+
+void AddRemindAction(
+		not_null<Ui::PopupMenu*> menu,
+		not_null<HistoryItem*> item,
+		std::shared_ptr<ChatHelpers::Show> show) {
+	if (!item->isRegular()
+		|| item->isService()
+		|| !item->allowsForward()
+		|| item->history()->peer->isSelf()) {
+		return;
+	}
+	const auto session = &item->history()->session();
+	const auto itemId = item->fullId();
+	menu->addAction(Tr("Remind me", "Напомнить"), [=] {
+		const auto self = session->user();
+		const auto send = [=](Api::SendOptions options) {
+			const auto item = session->data().message(itemId);
+			if (!item || !options.scheduled) {
+				return;
+			}
+			auto action = Api::SendAction(
+				session->data().history(self),
+				options);
+			action.clearDraft = false;
+			session->api().forwardMessages(
+				Data::ResolvedForwardDraft{ .items = { item } },
+				action,
+				[=] {
+					show->showToast(Tr(
+						"Reminder set: it will come to Saved Messages.",
+						"Напоминание придёт в «Избранное»."));
+				});
+		};
+		show->showBox(HistoryView::PrepareScheduleBox(
+			session,
+			show,
+			SendMenu::Details{
+				.type = SendMenu::Type::Reminder,
+				.barePeerId = self->id.value,
+			},
+			send));
+	}, &st::menuIconSchedule);
 }
 
 } // namespace Zengram

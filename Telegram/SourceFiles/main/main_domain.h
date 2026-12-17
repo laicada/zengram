@@ -36,8 +36,9 @@ public:
 		std::unique_ptr<Account> account;
 	};
 
-	static constexpr auto kMaxAccounts = 3;
-	static constexpr auto kPremiumMaxAccounts = 6;
+	// Zengram: no Premium-only account limit, 3 / 6 upstream.
+	static constexpr auto kMaxAccounts = 32;
+	static constexpr auto kPremiumMaxAccounts = 32;
 
 	explicit Domain(const QString &dataName);
 	~Domain();

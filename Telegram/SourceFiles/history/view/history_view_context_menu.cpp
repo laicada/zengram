@@ -2040,6 +2040,10 @@ void FillContextMenuItems(
 			result,
 			view->data(),
 			list->controller()->uiShow());
+		Zengram::AddRemindAction(
+			result,
+			view->data(),
+			list->controller()->uiShow());
 	}
 
 	AddCopyLinkAction(result, link);

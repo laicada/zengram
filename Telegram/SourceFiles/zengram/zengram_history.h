@@ -8,6 +8,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 class HistoryItem;
 
+namespace ChatHelpers {
+class Show;
+} // namespace ChatHelpers
+
 namespace Ui {
 class PopupMenu;
 class Show;
@@ -30,5 +34,12 @@ void AddEditHistoryAction(
 	not_null<Ui::PopupMenu*> menu,
 	not_null<HistoryItem*> item,
 	std::shared_ptr<Ui::Show> show);
+
+// "Remind": forwards the message to Saved Messages as a scheduled message,
+// so Telegram itself notifies at the chosen time, on every device.
+void AddRemindAction(
+	not_null<Ui::PopupMenu*> menu,
+	not_null<HistoryItem*> item,
+	std::shared_ptr<ChatHelpers::Show> show);
 
 } // namespace Zengram

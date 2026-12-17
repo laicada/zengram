@@ -34,6 +34,10 @@ until you turn it on.
   "deleted" mark.
 - **Edit history:** previous versions of an edited message are in its context
   menu, under "Edit history".
+- **Remind me:** in the message menu; the message goes to Saved Messages as a
+  scheduled message, so Telegram reminds you on every device.
+- **Online alerts:** "Alert when online" in a person's chat or profile menu.
+- **Accounts:** up to 32 accounts, without Premium.
 
 Deleted messages and edit history cover messages loaded while Zengram runs and
 are kept until it quits. Some of these options go against the Telegram API
