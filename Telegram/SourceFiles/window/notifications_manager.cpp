@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/audio/media_audio_track.h"
 #include "mtproto/mtproto_config.h"
 #include "platform/platform_notifications_manager.h"
+#include "ui/chat/chat_style.h"
 #include "window/notifications_manager_default.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
@@ -1202,6 +1203,12 @@ QByteArray System::lookupSoundBytes(
 		const auto custom = notifySettings.lookupRingtone(id);
 		return custom ? ReadRingtoneBytes(custom) : QByteArray();
 	}
+	if (Ui::ZenEffects()) {
+		auto zen = QFile(u":/sounds/zen_incoming.mp3"_q);
+		if (zen.open(QIODevice::ReadOnly)) {
+			return zen.readAll();
+		}
+	}
 	auto f = QFile(Core::App().settings().getSoundPath(u"msg_incoming"_q));
 	if (f.open(QIODevice::ReadOnly)) {
 		return f.readAll();
@@ -1218,7 +1225,7 @@ not_null<Media::Audio::Track*> System::lookupSound(
 		DocumentId id) {
 	if (!id) {
 		ensureSoundCreated();
-		return _soundTrack.get();
+		return Ui::ZenEffects() ? _zenSoundTrack.get() : _soundTrack.get();
 	}
 	const auto i = _customSoundTracks.find(id);
 	if (i != end(_customSoundTracks)) {
@@ -1234,7 +1241,7 @@ not_null<Media::Audio::Track*> System::lookupSound(
 		return j->second.get();
 	}
 	ensureSoundCreated();
-	return _soundTrack.get();
+	return Ui::ZenEffects() ? _zenSoundTrack.get() : _soundTrack.get();
 }
 
 void System::ensureSoundCreated() {
@@ -1245,6 +1252,8 @@ void System::ensureSoundCreated() {
 	_soundTrack = Media::Audio::Current().createTrack();
 	_soundTrack->fillFromFile(
 		Core::App().settings().getSoundPath(u"msg_incoming"_q));
+	_zenSoundTrack = Media::Audio::Current().createTrack();
+	_zenSoundTrack->fillFromFile(u":/sounds/zen_incoming.mp3"_q);
 }
 
 void System::updateAll() {
