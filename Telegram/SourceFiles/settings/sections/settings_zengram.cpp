@@ -205,6 +205,59 @@ void BuildMessagesSection(SectionBuilder &builder) {
 		"сообщений и чатов.")));
 }
 
+void BuildChatsSection(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/chats"_q,
+		.title = rpl::single(Tr("Chats and interface", "Чаты и интерфейс")),
+		.keywords = { u"pin"_q, u"forward"_q, u"copy"_q, u"id"_q },
+	});
+	AddToggle(
+		builder,
+		"local_pins",
+		Option::LocalPins,
+		Tr("Local pins without limit", "Локальные закрепы без лимита"),
+		{ u"pin"_q, u"limit"_q });
+	AddToggle(
+		builder,
+		"forward_no_author",
+		Option::ForwardNoAuthor,
+		Tr("Forward without author by default", "Пересылать без автора по умолчанию"),
+		{ u"forward"_q, u"author"_q, u"names"_q });
+	AddToggle(
+		builder,
+		"copy_plain_text",
+		Option::CopyPlainText,
+		Tr("Copy messages without names and time", "Копировать сообщения без имён и времени"),
+		{ u"copy"_q, u"text"_q });
+	AddToggle(
+		builder,
+		"show_ids",
+		Option::ShowIds,
+		Tr("Show message and user IDs", "Показывать ID сообщений и пользователей"),
+		{ u"id"_q, u"peer"_q });
+	AddToggle(
+		builder,
+		"hide_stories_bar",
+		Option::HideStoriesBar,
+		Tr("Hide stories bar", "Скрыть панель историй"),
+		{ u"stories"_q });
+	AddToggle(
+		builder,
+		"hide_call_buttons",
+		Option::HideCallButtons,
+		Tr("Hide call buttons", "Скрыть кнопки звонка"),
+		{ u"call"_q });
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Local pins live only on this computer and sit below the "
+		"regular pinned chats: use \"Pin locally\" in a chat's menu. "
+		"IDs appear in the message menu and in profiles.",
+		"Локальные закрепы хранятся только на этом компьютере и стоят "
+		"под обычными закреплёнными чатами: пункт «Закрепить локально» "
+		"в меню чата. ID видны в меню сообщения и в профиле.")));
+}
+
 void BuildOtherSection(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle({
@@ -238,6 +291,7 @@ void BuildZengramSectionContent(SectionBuilder &builder) {
 	BuildGhostSection(builder);
 	BuildHistorySection(builder);
 	BuildMessagesSection(builder);
+	BuildChatsSection(builder);
 	BuildOtherSection(builder);
 }
 

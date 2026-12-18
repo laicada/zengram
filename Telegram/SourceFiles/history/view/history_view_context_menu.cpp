@@ -2046,6 +2046,7 @@ void FillContextMenuItems(
 			view->data(),
 			list->controller()->uiShow());
 		Zengram::AddHideSenderAction(result, view->data());
+		Zengram::AddMessageIdAction(result, view->data());
 	}
 
 	AddCopyLinkAction(result, link);

@@ -21,6 +21,12 @@ enum class Option {
 	WindowOnTop,  // Keep the main window above other windows.
 	UndoSend,     // Hold sent messages for 5 seconds, with "Undo".
 	QuietHours,   // Silence chosen chats at night (see QuietFrom/To).
+	ForwardNoAuthor,  // Forward without sender names by default.
+	CopyPlainText,    // Copy several messages without names and time.
+	ShowIds,          // Show message and user ids.
+	HideStoriesBar,   // Hide the stories bar above the chat list.
+	HideCallButtons,  // Hide call buttons in chat and profile.
+	LocalPins,        // Pin chats locally, beyond the server limit.
 };
 
 [[nodiscard]] bool Enabled(Option option);

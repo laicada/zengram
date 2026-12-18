@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_entity.h"
 #include "ui/text/text_options.h"
 #include "ui/text/text_utilities.h"
+#include "zengram/zengram_settings.h"
 
 namespace {
 
@@ -774,8 +775,24 @@ HistorySelectedTextParts HistorySelectedItemsTextParts(
 		}
 		return HistoryItemTextParts(part.item);
 	}
-	const auto topics = TopicsForSelectedCopy(entries);
 	auto result = TextParts(TextForMimeData());
+	if (Zengram::Enabled(Zengram::Option::CopyPlainText)) {
+		// Zengram: only the texts, without names, time and replies.
+		for (auto i = 0, count = int(entries.size()); i != count; ++i) {
+			const auto &entry = entries[i];
+			AppendParts(
+				result,
+				entry.group
+					? TextParts(HistoryGroupText(
+						not_null<const Data::Group*>{ entry.group }))
+					: TextParts(HistoryItemText(entry.item)));
+			if (i + 1 != count) {
+				result.texts.back().append(u"\n\n"_q);
+			}
+		}
+		return result;
+	}
+	const auto topics = TopicsForSelectedCopy(entries);
 	const auto separator = u"\n"_q;
 	for (auto i = 0, count = int(entries.size()); i != count; ++i) {
 		const auto &entry = entries[i];

@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu_contact.h"
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_channel_earn.h" // st::channelEarnCurrencyCommonMargins
@@ -149,6 +150,12 @@ base::options::toggle ShowPeerIdBelowAbout({
 	.description = "Show peer IDs from API below their Bio / Description."
 		" Add contact IDs to exported data.",
 });
+
+// Zengram: its own "show ids" option shows them too.
+[[nodiscard]] bool ShowPeerIds() {
+	return ShowPeerIdBelowAbout.value()
+		|| Zengram::Enabled(Zengram::Option::ShowIds);
+}
 
 base::options::toggle ShowChannelJoinedBelowAbout({
 	.id = kOptionShowChannelJoinedBelowAbout,
@@ -238,7 +245,7 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 	return AboutValue(
 		peer
 	) | rpl::map([=](TextWithEntities &&value) {
-		if (ShowPeerIdBelowAbout.value()) {
+		if (ShowPeerIds()) {
 			using namespace Ui::Text;
 			if (!value.empty()) {
 				value.append("\n\n");
@@ -253,7 +260,7 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 			if (const auto channel = peer->asChannel()) {
 				if (!channel->amCreator() && channel->inviteDate) {
 					if (!value.empty()) {
-						if (ShowPeerIdBelowAbout.value()) {
+						if (ShowPeerIds()) {
 							value.append("\n");
 						} else {
 							value.append("\n\n");
@@ -280,7 +287,7 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 void SetupAboutPeerIdDrag(
 		not_null<Ui::FlatLabel*> label,
 		not_null<PeerData*> peer) {
-	if (!ShowPeerIdBelowAbout.value()) {
+	if (!ShowPeerIds()) {
 		return;
 	}
 	const auto id = QString::number(peer->id.value & PeerId::kChatTypeMask);

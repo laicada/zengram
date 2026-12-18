@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/themes/window_theme.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -1333,6 +1334,7 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
 	}
 	if (!isSide
 		&& user
+		&& !Zengram::Enabled(Zengram::Option::HideCallButtons)
 		&& !user->sharedMediaInfo()
 		&& !user->isInaccessible()
 		&& user->callsStatus() != UserData::CallsStatus::Disabled) {

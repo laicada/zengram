@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 class PeerData;
+class History;
 class HistoryItem;
 
 namespace Main {
@@ -50,5 +51,14 @@ void RememberNameChange(
 void AddHideSenderAction(
 	not_null<Ui::PopupMenu*> menu,
 	not_null<HistoryItem*> item);
+
+// Local pins: chats kept on top of the list only on this computer,
+// below the chats pinned on the server, without the server limit.
+[[nodiscard]] bool IsLocallyPinned(
+	not_null<Main::Session*> session,
+	PeerId peer);
+void AddLocalPinAction(
+	not_null<History*> history,
+	const Ui::Menu::MenuCallback &addAction);
 
 } // namespace Zengram

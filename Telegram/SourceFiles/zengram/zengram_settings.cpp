@@ -41,6 +41,12 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::WindowOnTop, "window_on_top", false },
 	OptionInfo{ Option::UndoSend, "undo_send", false },
 	OptionInfo{ Option::QuietHours, "quiet_hours", false },
+	OptionInfo{ Option::ForwardNoAuthor, "forward_no_author", false },
+	OptionInfo{ Option::CopyPlainText, "copy_plain_text", false },
+	OptionInfo{ Option::ShowIds, "show_ids", false },
+	OptionInfo{ Option::HideStoriesBar, "hide_stories_bar", false },
+	OptionInfo{ Option::HideCallButtons, "hide_call_buttons", false },
+	OptionInfo{ Option::LocalPins, "local_pins", false },
 };
 
 constexpr auto kDefaultQuietFrom = 23 * 60;

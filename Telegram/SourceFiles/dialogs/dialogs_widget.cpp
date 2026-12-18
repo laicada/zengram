@@ -98,6 +98,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_main_menu.h"
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -258,7 +259,12 @@ Widget::Widget(
 	? std::make_unique<Stories::List>(
 		this,
 		st::dialogsStoriesList,
-		_storiesContents.events() | rpl::flatten_latest())
+		rpl::combine(
+			_storiesContents.events() | rpl::flatten_latest(),
+			Zengram::EnabledValue(Zengram::Option::HideStoriesBar)
+		) | rpl::map([](Stories::Content content, bool hidden) {
+			return hidden ? Stories::Content() : std::move(content);
+		}))
 	: nullptr)
 , _searchTimer([=] { search(); })
 , _peerSearch(&controller->session(), Api::PeerSearch::Type::WithSponsored)
@@ -1765,7 +1771,10 @@ void Widget::setupAddStory() {
 	rpl::merge(
 		session().data().stories().sourcesChanged(
 			Data::StorySourcesList::NotHidden),
-		session().appConfig().refreshed()
+		session().appConfig().refreshed(),
+		Zengram::EnabledValue(
+			Zengram::Option::HideStoriesBar
+		) | rpl::skip(1) | rpl::to_empty
 	) | rpl::on_next([=] {
 		updateTopBarActionsVisibility(anim::type::normal);
 	}, _addStory->lifetime());
@@ -4614,7 +4623,8 @@ void Widget::updateTopBarActionsVisibility(anim::type animated) {
 		|| !session().data().stories().sourcesKnown(
 			Data::StorySourcesList::NotHidden)
 		|| !Media::Stories::CanPostStory(session().user())
-		|| Stories::AddStoryButtonHidden();
+		|| Stories::AddStoryButtonHidden()
+		|| Zengram::Enabled(Zengram::Option::HideStoriesBar);
 	const auto lockWaitsForSuggestions = storyHiddenInstant
 		&& !hasStories
 		&& !_widthAnimationCache.isNull();

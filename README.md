@@ -46,6 +46,16 @@ on. Time spent in Zengram today is at the bottom of that section.
 - **Undo send:** a sent message waits 5 seconds, with "Undo" in a toast.
 - **Quiet hours:** pick chats with "Add to quiet hours" in their menu; their
   notifications are silent at the time set in Settings (23:00–08:00 at first).
+- **Local pins:** "Pin locally" in a chat's menu keeps it on top of the list
+  below the regular pinned chats, with no limit, only on this computer.
+- **Forward without author** by default (the forward box can still turn
+  names back on).
+- **Copy without names and time:** copying several messages gives their text
+  only.
+- **IDs:** message ID in the message menu (click to copy), user and chat ID in
+  profiles.
+- **Hide the stories bar** above the chat list and **hide call buttons** in
+  chats and profiles.
 - **Other:** hide sponsored messages in channels, keep the window on top.
 
 Deleted messages and edit history cover messages loaded while Zengram runs and
