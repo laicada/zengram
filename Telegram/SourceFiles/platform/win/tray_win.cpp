@@ -102,6 +102,33 @@ bool DarkTasbarValueValid/* = false*/;
 	return image;
 }
 
+[[nodiscard]] QImage ZengramIcon(int size) {
+	auto result = QImage(
+		QSize(size, size),
+		QImage::Format_ARGB32_Premultiplied);
+	result.fill(Qt::transparent);
+	auto p = QPainter(&result);
+	{
+		auto hq = PainterHighQualityEnabler(p);
+		const auto ring = std::max(size / 64., 1.);
+		p.setPen(QPen(QColor(0x2c, 0x2c, 0x30), ring));
+		p.setBrush(QColor(0x0b, 0x0b, 0x0c));
+		const auto half = ring / 2.;
+		p.drawEllipse(QRectF(half, half, size - ring, size - ring));
+	}
+	const auto line = std::max(int(std::round(size * 0.014)), 1);
+	const auto left = int(std::round(size * 0.40));
+	const auto right = int(std::round(size * 0.60));
+	const auto top = int(std::round(size * 0.27));
+	const auto bottom = int(std::round(size * 0.73));
+	const auto white = QColor(0xec, 0xec, 0xee);
+	p.fillRect(left, top, right - left, line, white);
+	p.fillRect(left, bottom - line, right - left, line, white);
+	p.fillRect(left, top, line, bottom - top, white);
+	p.fillRect(right - line, top, line, bottom - top, white);
+	return result;
+}
+
 [[nodiscard]] QImage WithCrack(QImage image, bool muted) {
 	const auto size = image.width() / image.devicePixelRatio();
 	const auto points = std::array<QPointF, 5>{ {
@@ -122,6 +149,7 @@ bool DarkTasbarValueValid/* = false*/;
 		: QColor(0xa9, 0xc3, 0xff));
 	pen.setWidthF(std::max(size * 0.06, 1.));
 	pen.setJoinStyle(Qt::RoundJoin);
+	pen.setCapStyle(Qt::FlatCap);
 	p.setPen(pen);
 	p.setBrush(Qt::NoBrush);
 	p.drawPath(path);
@@ -155,10 +183,11 @@ bool DarkTasbarValueValid/* = false*/;
 		}
 		return scaled.emplace(
 			args.size,
-			(smallIcon
-				? Window::LogoNoMargin()
-				: Window::Logo()
-			).scaledToWidth(args.size, Qt::SmoothTransformation)
+			smallIcon
+				? ZengramIcon(args.size)
+				: Window::Logo().scaledToWidth(
+					args.size,
+					Qt::SmoothTransformation)
 		).first->second;
 	}();
 	if ((!monochrome || !darkMode) && supportMode) {
@@ -245,17 +274,22 @@ void Tray::updateIcon() {
 		? nullptr
 		: &controller->sessionController()->session();
 
-	// Force Qt to use right icon size, not the larger one.
 	QIcon forTrayIcon;
-	forTrayIcon.addPixmap(
-		Tray::IconWithCounter(
-			CounterLayerArgs(
-				GetSystemMetrics(SM_CXSMICON),
-				Core::App().unreadBadge(),
-				Core::App().unreadBadgeMuted()),
-			true,
-			Core::App().settings().trayIconMonochrome(),
-			session && session->supportMode()));
+	auto sizes = std::vector<int>{ 16, 20, 24, 32, 40, 48, 64 };
+	sizes.push_back(GetSystemMetrics(SM_CXSMICON));
+	ranges::sort(sizes);
+	sizes.erase(ranges::unique(sizes), end(sizes));
+	for (const auto size : sizes) {
+		forTrayIcon.addPixmap(
+			Tray::IconWithCounter(
+				CounterLayerArgs(
+					size,
+					Core::App().unreadBadge(),
+					Core::App().unreadBadgeMuted()),
+				true,
+				Core::App().settings().trayIconMonochrome(),
+				session && session->supportMode()));
+	}
 	_icon->updateIcon(forTrayIcon);
 	_icon->updateToolTip(Core::TrayIconToolTip());
 }
