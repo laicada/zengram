@@ -12065,6 +12065,11 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 			w,
 			h);
 		const auto st = controller()->chatStyle();
+		Window::SectionWidget::PaintZenStone(
+			p,
+			QPoint(
+				tr.center().x(),
+				tr.top() - style::ConvertScale(44)));
 		HistoryView::ServiceMessagePainter::PaintBubble(p, st, tr);
 
 		p.setPen(st->msgServiceFg());

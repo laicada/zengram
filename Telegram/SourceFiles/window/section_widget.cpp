@@ -118,6 +118,9 @@ void PaintZenWater(QPainter &p, QSize fill) {
 	p.drawImage(QRect(QPoint(), fill), frame);
 }
 
+constexpr auto kZenRipplePeriod = crl::time(3600);
+constexpr auto kZenRippleCount = 3;
+
 [[nodiscard]] rpl::producer<QString> PeerThemeTokenValue(
 		not_null<PeerData*> peer) {
 	return peer->session().changes().peerFlagsValue(
@@ -321,6 +324,49 @@ AbstractSectionWidget::AbstractSectionWidget(
 	ZenWaterTicks() | rpl::on_next([=] {
 		update();
 	}, lifetime());
+}
+
+void SectionWidget::PaintZenStone(QPainter &p, QPoint center) {
+	if (!Ui::ZenEffects()) {
+		return;
+	}
+	auto hq = PainterHighQualityEnabler(p);
+	const auto radius = float64(style::ConvertScale(14));
+	const auto accent = st::windowActiveTextFg->c;
+	const auto base = QPointF(center.x(), center.y() + radius * 0.45);
+
+	// Ripples spread over the dark water around the stone.
+	const auto now = ZenWaterAnimated() ? crl::now() : crl::time(0);
+	p.setBrush(Qt::NoBrush);
+	for (auto i = 0; i != kZenRippleCount; ++i) {
+		const auto shifted = now + (kZenRipplePeriod * i) / kZenRippleCount;
+		const auto progress = (shifted % kZenRipplePeriod)
+			/ float64(kZenRipplePeriod);
+		const auto r = radius * (1.2 + progress * 4.8);
+		auto color = accent;
+		const auto fade = 1. - progress;
+		color.setAlphaF(fade * fade * 0.32);
+		p.setPen(QPen(color, style::ConvertScale(1.)));
+		p.drawEllipse(base, r, r * 0.32);
+	}
+
+	// The stone itself: a smooth dark pebble with a cold rim of light.
+	const auto stone = QRectF(
+		center.x() - radius,
+		center.y() - radius * 0.62,
+		radius * 2.,
+		radius * 1.24);
+	auto fill = QLinearGradient(stone.topLeft(), stone.bottomLeft());
+	fill.setColorAt(0., QColor(0x2c, 0x2e, 0x33));
+	fill.setColorAt(1., QColor(0x0e, 0x0f, 0x11));
+	p.setPen(Qt::NoPen);
+	p.setBrush(fill);
+	p.drawEllipse(stone);
+	auto rim = accent;
+	rim.setAlphaF(0.35);
+	p.setPen(QPen(rim, style::ConvertScale(1.)));
+	p.setBrush(Qt::NoBrush);
+	p.drawArc(stone.adjusted(1, 1, -1, -1), 30 * 16, 120 * 16);
 }
 
 Main::Session &AbstractSectionWidget::session() const {
