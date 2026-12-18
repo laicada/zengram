@@ -7,8 +7,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_slide_animation.h"
 
+#include "ui/chat/chat_style.h"
 #include "styles/style_basic.h"
 
+namespace {
+
+// ZEN: the new section surfaces from the depth instead of sliding in.
+constexpr auto kZenSurfaceShift = 28;
+
+} // namespace
 
 namespace Window {
 
@@ -17,6 +24,27 @@ void SlideAnimation::paintContents(QPainter &p) const {
 
 	const auto slideLeft = (_direction == SlideDirection::FromLeft);
 	const auto progress = _animation.value(slideLeft ? 0. : 1.);
+	if (zenSurface()) {
+		const auto shift = anim::interpolate(
+			style::ConvertScale(kZenSurfaceShift),
+			0,
+			progress);
+		p.drawPixmap(
+			QRect(QPoint(), _cacheUnder.size() / retina),
+			_cacheUnder,
+			QRect(QPoint(), _cacheUnder.size()));
+		p.setOpacity(progress * 0.6);
+		p.fillRect(
+			QRect(QPoint(), _cacheUnder.size() / retina),
+			st::slideFadeOutBg);
+		p.setOpacity(progress);
+		p.drawPixmap(
+			QRect(QPoint(0, shift), _cacheOver.size() / retina),
+			_cacheOver,
+			QRect(QPoint(), _cacheOver.size()));
+		p.setOpacity(1.);
+		return;
+	}
 	if (_withFade) {
 		const auto dt = slideLeft
 			? (1. - progress)
@@ -204,9 +232,16 @@ void SlideAnimation::start() {
 		std::swap(_cacheUnder, _cacheOver);
 	}
 	const auto fromBottom = (_direction == SlideDirection::FromBottom);
-	const auto curve = fromBottom ? anim::easeOutQuint : transition();
+	const auto zen = zenSurface();
+	const auto curve = fromBottom
+		? anim::easeOutQuint
+		: zen
+		? anim::easeOutCubic
+		: transition();
 	const auto duration = fromBottom
 		? (st::slideDuration * 2)
+		: zen
+		? (st::slideDuration * 3 / 2)
 		: (_duration ? _duration : st::slideDuration);
 	_animation.start(
 		[this] { animationCallback(); },
@@ -217,6 +252,13 @@ void SlideAnimation::start() {
 	if (const auto onstack = _repaintCallback) {
 		onstack();
 	}
+}
+
+bool SlideAnimation::zenSurface() const {
+	return Ui::ZenEffects()
+		&& !_withFade
+		&& _mask.isNull()
+		&& (_direction != SlideDirection::FromBottom);
 }
 
 void SlideAnimation::animationCallback() {

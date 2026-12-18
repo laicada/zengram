@@ -47,6 +47,7 @@ public:
 
 private:
 	void animationCallback();
+	[[nodiscard]] bool zenSurface() const;
 
 	SlideDirection _direction = SlideDirection::FromRight;
 	int _topSkip = 0;
