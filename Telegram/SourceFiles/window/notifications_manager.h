@@ -249,6 +249,7 @@ private:
 	rpl::event_stream<ChangeType> _settingsChanged;
 
 	std::unique_ptr<Media::Audio::Track> _soundTrack;
+	std::unique_ptr<Media::Audio::Track> _zenSoundTrack;
 	base::flat_map<
 		DocumentId,
 		std::unique_ptr<Media::Audio::Track>> _customSoundTracks;
