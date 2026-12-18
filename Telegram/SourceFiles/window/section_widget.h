@@ -276,6 +276,8 @@ public:
 		QSize fill,
 		QRect clip,
 		bool paused = false);
+	// ZEN theme only: a pebble with ripples for empty states.
+	static void PaintZenStone(QPainter &p, QPoint center);
 	static void PaintThemeBackground(
 		QPainter &p,
 		not_null<Ui::ChatTheme*> theme,
