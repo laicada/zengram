@@ -311,6 +311,50 @@ void BuildChatsSection(SectionBuilder &builder) {
 		"в меню чата. ID видны в меню сообщения и в профиле.")));
 }
 
+void BuildToolsSection(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/tools"_q,
+		.title = rpl::single(Tr(
+			"Search, translation, voice",
+			"Поиск, перевод, голосовые")),
+		.keywords = { u"search"_q, u"translate"_q, u"voice"_q },
+	});
+	AddToggle(
+		builder,
+		"search_filters",
+		Option::SearchFilters,
+		Tr("Filters in global search", "Фильтры в поиске по всем чатам"),
+		{ u"search"_q, u"filter"_q, u"date"_q });
+	AddToggle(
+		builder,
+		"translate_own",
+		Option::TranslateOwn,
+		Tr("Translate my text before sending", "Перевод своего текста перед отправкой"),
+		{ u"translate"_q, u"language"_q });
+	AddToggle(
+		builder,
+		"local_transcribe",
+		Option::LocalTranscribe,
+		Tr("Transcribe voice messages on this computer", "Расшифровка голосовых на компьютере"),
+		{ u"voice"_q, u"transcribe"_q, u"speech"_q });
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Search filters (type, date, sender) are in the menu on the right "
+		"of the \"Messages\" bar in search results; \"From a person\" "
+		"looks through private chats and small groups. Translation is in "
+		"the right-click menu of the message field and uses Telegram's "
+		"translator, the same as \"Translate\" on messages. Voice "
+		"messages are recognized offline by a speech model that is "
+		"downloaded once per language: Settings > Calls > Transcription.",
+		"Фильтры поиска (тип, дата, от кого) — в меню справа на полоске "
+		"«Сообщения» в результатах поиска; «От человека» ищет в личных "
+		"чатах и небольших группах. Перевод — в меню правой кнопки в поле "
+		"ввода, через переводчик Telegram, как «Перевести» у сообщений. "
+		"Голосовые распознаются офлайн моделью речи, которая один раз "
+		"скачивается для каждого языка: Настройки > Звонки > Расшифровка.")));
+}
+
 void BuildOtherSection(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle({
@@ -345,6 +389,7 @@ void BuildZengramSectionContent(SectionBuilder &builder) {
 	BuildHistorySection(builder);
 	BuildMessagesSection(builder);
 	BuildChatsSection(builder);
+	BuildToolsSection(builder);
 	BuildOtherSection(builder);
 }
 

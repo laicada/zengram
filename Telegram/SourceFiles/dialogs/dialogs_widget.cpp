@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_widget.h"
 
+#include "zengram/zengram_search.h"
+
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
@@ -406,6 +408,22 @@ Widget::Widget(
 		auto copy = _searchState;
 		copy.fromArchive = fromArchive;
 		applySearchState(copy);
+	}, lifetime());
+	Zengram::SearchFiltersChanges(
+	) | rpl::on_next([=] {
+		_inner->searchFiltersChanged();
+		if (_searchState.tab != ChatSearchTab::MyMessages
+			|| _searchState.inChat
+			|| _searchState.query.trimmed().isEmpty()) {
+			return;
+		}
+		_searchProcess.cache.clear();
+		_searchQuery = QString();
+		searchRequested(SearchRequestDelay::Instant);
+	}, lifetime());
+	_inner->resetSearchRestrictionsRequests(
+	) | rpl::on_next([=] {
+		Zengram::ResetSearchFilters();
 	}, lifetime());
 	_inner->resetSearchRestrictionsRequests(
 	) | rpl::filter([=] {
@@ -3602,6 +3620,47 @@ void Widget::requestMessages(bool fromStart) {
 	const auto type = SearchRequestType{
 		.start = fromStart,
 	};
+	const auto zengram = (_searchQueryTab == ChatSearchTab::MyMessages)
+		? Zengram::CurrentSearchFilters(&session())
+		: Zengram::SearchFilters();
+	if (const auto from = zengram.from) {
+		// messages.search without a peer looks through private chats and
+		// basic groups, and it is the only global search with a sender.
+		const auto fromType = SearchRequestType{
+			.start = fromStart,
+			.peer = true,
+		};
+		using SearchFlag = MTPmessages_Search::Flag;
+		_searchProcess.requestId = session().api().request(
+			MTPmessages_Search(
+				MTP_flags(SearchFlag::f_from_id),
+				MTP_inputPeerEmpty(),
+				MTP_string(_searchQuery),
+				from->input(),
+				MTPInputPeer(), // saved_peer_id
+				MTPVector<MTPReaction>(), // saved_reaction
+				MTPint(), // top_msg_id
+				Zengram::SearchFilterMTP(zengram.type),
+				MTP_int(Zengram::SearchMinDate(zengram.period)),
+				MTP_int(0), // max_date
+				MTP_int(fromStart ? 0 : _searchProcess.lastId),
+				MTP_int(0), // add_offset
+				MTP_int(kSearchPerPage),
+				MTP_int(0), // max_id
+				MTP_int(0), // min_id
+				MTP_long(0)) // hash
+		).done([=](const MTPmessages_Messages &result) {
+			searchReceived(fromType, result, &_searchProcess);
+		}).fail([=](const MTP::Error &error) {
+			searchFailed(fromType, error, &_searchProcess);
+		}).send();
+		if (fromStart) {
+			_searchProcess.queries.emplace(
+				_searchProcess.requestId,
+				_searchQuery);
+		}
+		return;
+	}
 	using Flag = MTPmessages_SearchGlobal::Flag;
 	const auto community = (_searchQueryTab == ChatSearchTab::ThisCommunity)
 		? _searchQueryCommunity
@@ -3629,8 +3688,8 @@ void Widget::requestMessages(bool fromStart) {
 			MTP_int(folderId),
 			(community ? community->inputChannel() : MTPInputChannel()),
 			MTP_string(_searchQuery),
-			MTP_inputMessagesFilterEmpty(),
-			MTP_int(0), // min_date
+			Zengram::SearchFilterMTP(zengram.type),
+			MTP_int(Zengram::SearchMinDate(zengram.period)),
 			MTP_int(0), // max_date
 			MTP_int(fromStart ? 0 : _searchProcess.nextRate),
 			(fromStart

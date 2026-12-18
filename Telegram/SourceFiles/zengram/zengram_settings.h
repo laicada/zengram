@@ -29,6 +29,9 @@ enum class Option {
 	LocalPins,        // Pin chats locally, beyond the server limit.
 	SendUncompressed, // Send images as files by default.
 	KeywordAlerts,    // Highlight keywords and notify even in muted chats.
+	SearchFilters,    // Type, date and sender filters in global search.
+	TranslateOwn,     // Translate own text in the message field.
+	LocalTranscribe,  // On-device voice transcription without Premium.
 };
 
 [[nodiscard]] bool Enabled(Option option);
@@ -45,6 +48,10 @@ void SetQuietHours(int from, int to);
 [[nodiscard]] bool QuietNow();
 [[nodiscard]] QString FormatMinutes(int minutes);
 [[nodiscard]] std::optional<int> ParseMinutes(const QString &text);
+
+// Two-letter code of the language own text was last translated to.
+[[nodiscard]] QString TranslateTo();
+void SetTranslateTo(const QString &code);
 
 // Keywords: comma separated, matched case-insensitively.
 [[nodiscard]] QString KeywordsText();

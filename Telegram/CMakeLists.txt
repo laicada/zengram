@@ -2949,6 +2949,10 @@ PRIVATE
     zengram/zengram_send.h
     zengram/zengram_settings.cpp
     zengram/zengram_settings.h
+    zengram/zengram_search.cpp
+    zengram/zengram_search.h
+    zengram/zengram_translate.cpp
+    zengram/zengram_translate.h
     apiwrap.cpp
     apiwrap.h
     config.h

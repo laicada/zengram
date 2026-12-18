@@ -49,6 +49,9 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::LocalPins, "local_pins", false },
 	OptionInfo{ Option::SendUncompressed, "send_uncompressed", false },
 	OptionInfo{ Option::KeywordAlerts, "keyword_alerts", false },
+	OptionInfo{ Option::SearchFilters, "search_filters", false },
+	OptionInfo{ Option::TranslateOwn, "translate_own", false },
+	OptionInfo{ Option::LocalTranscribe, "local_transcribe", false },
 };
 
 constexpr auto kDefaultQuietFrom = 23 * 60;
@@ -63,6 +66,7 @@ struct State {
 	rpl::variable<int> quietTo = kDefaultQuietTo;
 	rpl::variable<QString> keywords;
 	QStringList keywordsList;
+	QString translateTo;
 };
 
 void ParseKeywords(State &state) {
@@ -109,6 +113,7 @@ void Load(State &state) {
 	state.quietTo = minutes("quiet_to", kDefaultQuietTo);
 	state.keywords = object.value(u"keywords"_q).toString();
 	ParseKeywords(state);
+	state.translateTo = object.value(u"translate_to"_q).toString();
 }
 
 [[nodiscard]] State &Loaded() {
@@ -136,6 +141,7 @@ void Save() {
 	object.insert(u"quiet_from"_q, Loaded().quietFrom.current());
 	object.insert(u"quiet_to"_q, Loaded().quietTo.current());
 	object.insert(u"keywords"_q, Loaded().keywords.current());
+	object.insert(u"translate_to"_q, Loaded().translateTo);
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QSaveFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly)) {
@@ -304,6 +310,15 @@ void SetQuietHours(int from, int to) {
 	auto &state = Loaded();
 	state.quietFrom = from;
 	state.quietTo = to;
+	Save();
+}
+
+QString TranslateTo() {
+	return Loaded().translateTo;
+}
+
+void SetTranslateTo(const QString &code) {
+	Loaded().translateTo = code;
 	Save();
 }
 
