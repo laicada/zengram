@@ -95,6 +95,8 @@ public:
 	void setProxyRotationEnabled(bool enabled);
 	void setProxyRotationTimeout(int value);
 	void setTryIPv6(bool enabled);
+	void setWebSocketBypass(bool enabled);
+	void setWebSocketBypassDomains(const QString &value);
 	rpl::producer<ProxyData::Settings> proxySettingsValue() const;
 
 	[[nodiscard]] bool contains(const ProxyData &proxy) const;

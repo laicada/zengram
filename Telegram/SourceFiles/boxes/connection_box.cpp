@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/facade.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/proxy_check.h"
+#include "mtproto/websocket_bypass.h"
 #include "qr/qr_generate.h"
 #include "settings/settings_common.h"
 #include "storage/localstorage.h"
@@ -687,6 +688,7 @@ protected:
 
 private:
 	void setupContent();
+	void setupWebSocketBypass(not_null<Ui::VerticalLayout*> inner);
 	void setupTopButton();
 	void createNoRowsLabel();
 	void addNewProxy();
@@ -1351,6 +1353,55 @@ void ProxiesBox::setupTopButton() {
 	});
 }
 
+void ProxiesBox::setupWebSocketBypass(not_null<Ui::VerticalLayout*> inner) {
+	const auto bypass = inner->add(
+		object_ptr<Ui::Checkbox>(
+			inner,
+			tr::lng_connection_websocket_bypass(tr::now),
+			MTP::WebSocketBypassEnabled()),
+		st::proxyTryIPv6Padding);
+	const auto domains = inner->add(
+		object_ptr<Ui::InputField>(
+			inner,
+			st::connectionUserInputField,
+			tr::lng_connection_websocket_domains_ph(),
+			MTP::WebSocketBypassDomains()),
+		st::proxyEditInputPadding);
+	domains->setInputMethodHints(Qt::ImhUrlCharactersOnly
+		| Qt::ImhNoAutoUppercase
+		| Qt::ImhNoPredictiveText);
+	inner->add(
+		object_ptr<Ui::FlatLabel>(
+			inner,
+			tr::lng_connection_websocket_about(tr::now),
+			st::boxDividerLabel),
+		st::proxyAboutPadding);
+
+	bypass->checkedChanges(
+	) | rpl::on_next([=](bool checked) {
+		_controller->setWebSocketBypass(checked);
+	}, bypass->lifetime());
+
+	const auto save = [=] {
+		_controller->setWebSocketBypassDomains(domains->getLastText());
+	};
+	const auto timer = domains->lifetime().make_state<base::Timer>(save);
+	domains->changes(
+	) | rpl::on_next([=] {
+		timer->callOnce(kSaveSettingsDelayedTimeout);
+	}, domains->lifetime());
+	domains->submits(
+	) | rpl::on_next([=] {
+		timer->cancel();
+		save();
+	}, domains->lifetime());
+	domains->lifetime().add([=] {
+		if (timer->isActive()) {
+			MTP::SetWebSocketBypassDomains(domains->getLastText());
+		}
+	});
+}
+
 void ProxiesBox::setupContent() {
 	const auto inner = setInnerWidget(object_ptr<Ui::VerticalLayout>(this));
 	_inner = inner;
@@ -1366,6 +1417,7 @@ void ProxiesBox::setupContent() {
 			tr::lng_connection_try_ipv6(tr::now),
 			_settings.tryIPv6()),
 		st::proxyTryIPv6Padding);
+	setupWebSocketBypass(inner);
 	_proxySettings
 		= std::make_shared<Ui::RadioenumGroup<ProxyData::Settings>>(
 			_settings.settings());
@@ -2916,6 +2968,22 @@ void ProxiesBoxController::setTryIPv6(bool enabled) {
 	_account->mtp().restart();
 	_settings.connectionTypeChangesNotify();
 	saveDelayed();
+}
+
+void ProxiesBoxController::setWebSocketBypass(bool enabled) {
+	if (MTP::WebSocketBypassEnabled() == enabled) {
+		return;
+	}
+	MTP::SetWebSocketBypassEnabled(enabled);
+	_account->mtp().restart();
+}
+
+void ProxiesBoxController::setWebSocketBypassDomains(const QString &value) {
+	const auto was = MTP::WebSocketBypassDomains();
+	MTP::SetWebSocketBypassDomains(value);
+	if (MTP::WebSocketBypassDomains() != was) {
+		_account->mtp().restart();
+	}
 }
 
 void ProxiesBoxController::saveDelayed() {

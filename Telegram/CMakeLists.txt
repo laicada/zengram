@@ -1938,6 +1938,8 @@ PRIVATE
     mtproto/dedicated_file_loader.h
     mtproto/details/mtproto_web_proxy_socket.cpp
     mtproto/details/mtproto_web_proxy_socket.h
+    mtproto/details/mtproto_websocket_socket.cpp
+    mtproto/details/mtproto_websocket_socket.h
     mtproto/facade.cpp
     mtproto/facade.h
     mtproto/mtp_instance.cpp
@@ -1958,6 +1960,8 @@ PRIVATE
     mtproto/web_proxy/web_proxy_transport.h
     mtproto/web_proxy/web_proxy_webview.cpp
     mtproto/web_proxy/web_proxy_webview.h
+    mtproto/websocket_bypass.cpp
+    mtproto/websocket_bypass.h
     overview/overview_checkbox.cpp
     overview/overview_checkbox.h
     overview/overview_layout.cpp

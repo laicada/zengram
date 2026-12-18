@@ -1306,6 +1306,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_connection_proxy_connecting" = "Connecting through proxy...";
 "lng_connection_proxy" = "{transport} with proxy";
 "lng_connection_try_ipv6" = "Try connecting through IPv6";
+"lng_connection_websocket_bypass" = "Bypass blocking through WebSocket";
+"lng_connection_websocket_domains_ph" = "Your Cloudflare domain (optional)";
+"lng_connection_websocket_about" = "When Telegram is blocked, Zengram connects the way Telegram Web does. Data centers 2 and 4 work right away; for the others add your own domain proxied through Cloudflare.";
 "lng_connection_host_ph" = "Hostname";
 "lng_connection_port_ph" = "Port";
 "lng_connection_user_ph" = "Username";

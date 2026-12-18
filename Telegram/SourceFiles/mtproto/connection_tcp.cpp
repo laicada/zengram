@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "mtproto/details/mtproto_abstract_socket.h"
 #include "mtproto/details/mtproto_web_proxy_socket.h"
+#include "mtproto/details/mtproto_websocket_socket.h"
 #include "base/bytes.h"
 #include "base/openssl_help.h"
 #include "base/random.h"
@@ -258,6 +259,14 @@ TcpConnection::TcpConnection(
 
 ConnectionPointer TcpConnection::clone(const ProxyData &proxy) {
 	return ConnectionPointer::New<TcpConnection>(_instance, thread(), proxy);
+}
+
+void TcpConnection::setWebSocketRoute(const WebSocketRoute &route) {
+	_webSocketRoute = route;
+}
+
+bool TcpConnection::webSocket() const {
+	return _webSocketRoute.has_value();
 }
 
 void TcpConnection::ensureAvailableInBuffer(int amount) {
@@ -526,6 +535,10 @@ void TcpConnection::connectToServer(
 		_address = _proxy.host;
 		_port = _proxy.port;
 		_protocol = Protocol::Create(secret);
+	} else if (_webSocketRoute) {
+		_address = _webSocketRoute->address;
+		_port = _webSocketRoute->port;
+		_protocol = Protocol::Create({});
 	} else {
 		_address = address;
 		_port = port;
@@ -533,6 +546,8 @@ void TcpConnection::connectToServer(
 	}
 	_socket = (_proxy.type == ProxyData::Type::Web)
 		? std::make_unique<WebProxySocket>(thread(), _proxy)
+		: _webSocketRoute
+		? std::make_unique<WebSocketSocket>(thread(), *_webSocketRoute)
 		: AbstractSocket::Create(
 			thread(),
 			secret,
@@ -548,6 +563,8 @@ void TcpConnection::connectToServer(
 				? "mtproxy "
 				: (_proxy.type == ProxyData::Type::Web)
 				? "webproxy "
+				: _webSocketRoute
+				? "websocket "
 				: "",
 			_address)
 		.arg(_port)
@@ -646,6 +663,8 @@ int32 TcpConnection::debugState() const {
 QString TcpConnection::transport() const {
 	if (!isConnected()) {
 		return QString();
+	} else if (_webSocketRoute) {
+		return u"WebSocket"_q;
 	}
 	auto result = u"TCP"_q;
 	if (qthelp::is_ipv6(_address)) {
@@ -655,6 +674,9 @@ QString TcpConnection::transport() const {
 }
 
 QString TcpConnection::tag() const {
+	if (_webSocketRoute) {
+		return u"WebSocket"_q;
+	}
 	auto result = u"TCP"_q;
 	if (qthelp::is_ipv6(_address)) {
 		result += u"/IPv6"_q;
