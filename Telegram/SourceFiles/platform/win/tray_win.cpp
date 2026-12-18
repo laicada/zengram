@@ -134,7 +134,7 @@ bool DarkTasbarValueValid/* = false*/;
 	auto p = QPainter(&image);
 	auto hq = PainterHighQualityEnabler(p);
 	auto pen = QPen(muted ? QColor(0xd8, 0xd8, 0xdc) : QColor(Qt::white));
-	pen.setWidthF(std::max(size * (muted ? 0.025 : 0.035), 1.));
+	pen.setWidthF(std::max(size * (muted ? 0.015 : 0.02), 0.75));
 	pen.setJoinStyle(Qt::RoundJoin);
 	pen.setCapStyle(Qt::FlatCap);
 	p.setPen(pen);
