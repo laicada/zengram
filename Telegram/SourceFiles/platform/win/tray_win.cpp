@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <qpa/qplatformtheme.h>
 #include <private/qguiapplication_p.h>
 #include <private/qhighdpiscaling_p.h>
+#include <QPainterPath>
 #include <QSvgRenderer>
 #include <QBuffer>
 
@@ -101,6 +102,32 @@ bool DarkTasbarValueValid/* = false*/;
 	return image;
 }
 
+[[nodiscard]] QImage WithCrack(QImage image, bool muted) {
+	const auto size = image.width() / image.devicePixelRatio();
+	const auto points = std::array<QPointF, 5>{ {
+		{ 0.50, 0.27 },
+		{ 0.465, 0.40 },
+		{ 0.535, 0.50 },
+		{ 0.47, 0.62 },
+		{ 0.50, 0.73 },
+	} };
+	auto path = QPainterPath(points[0] * size);
+	for (auto i = 1; i != int(points.size()); ++i) {
+		path.lineTo(points[i] * size);
+	}
+	auto p = QPainter(&image);
+	auto hq = PainterHighQualityEnabler(p);
+	auto pen = QPen(muted
+		? QColor(0x8a, 0x8d, 0x93)
+		: QColor(0xa9, 0xc3, 0xff));
+	pen.setWidthF(std::max(size * 0.06, 1.));
+	pen.setJoinStyle(Qt::RoundJoin);
+	p.setPen(pen);
+	p.setBrush(Qt::NoBrush);
+	p.drawPath(path);
+	return image;
+}
+
 [[nodiscard]] QImage ImageIconWithCounter(
 		Window::CounterLayerArgs &&args,
 		bool supportMode,
@@ -143,7 +170,8 @@ bool DarkTasbarValueValid/* = false*/;
 		if (monochrome && darkMode) {
 			return MonochromeWithDot(std::move(result), args.bg);
 		}
-		return Window::WithSmallCounter(std::move(result), std::move(args));
+		const auto muted = (args.bg.value()->c == st::trayCounterBgMute->c);
+		return WithCrack(std::move(result), muted);
 	}
 	QPainter p(&result);
 	const auto half = args.size / 2;
