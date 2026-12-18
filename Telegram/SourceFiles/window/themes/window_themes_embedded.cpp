@@ -239,13 +239,13 @@ style::colorizer ColorizerFrom(
 		break;
 	case EmbeddedType::Night:
 		result.keepContrast = base::flat_map<QLatin1String, Pair>{ {
-			//{ qstr("windowFgActive"), Pair{ cColor("5288c1"), cColor("121313") } }, // windowBgActive
-			{ qstr("activeButtonFg"), Pair{ cColor("2f6ea5"), cColor("121313") } }, // activeButtonBg
-			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("5288c1"), cColor("121313") } }, // profileVerifiedCheckBg
-			{ qstr("overviewCheckFgActive"), Pair{ cColor("5288c1"), cColor("121313") } }, // overviewCheckBgActive
-			{ qstr("historyFileInIconFg"), Pair{ cColor("3f96d0"), cColor("141516") } }, // msgFileInBg, msgInBg
+			//{ qstr("windowFgActive"), Pair{ cColor("5288c1"), cColor("17212b") } }, // windowBgActive
+			{ qstr("activeButtonFg"), Pair{ cColor("2f6ea5"), cColor("17212b") } }, // activeButtonBg
+			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("5288c1"), cColor("17212b") } }, // profileVerifiedCheckBg
+			{ qstr("overviewCheckFgActive"), Pair{ cColor("5288c1"), cColor("17212b") } }, // overviewCheckBgActive
+			{ qstr("historyFileInIconFg"), Pair{ cColor("3f96d0"), cColor("182533") } }, // msgFileInBg, msgInBg
 			{ qstr("historyFileInIconFgSelected"), Pair{ cColor("6ab4f4"), cColor("2e70a5") } }, // msgFileInBgSelected, msgInBgSelected
-			{ qstr("historyFileInRadialFg"), Pair{ cColor("3f96d0"), cColor("141516") } }, // msgFileInBg, msgInBg
+			{ qstr("historyFileInRadialFg"), Pair{ cColor("3f96d0"), cColor("182533") } }, // msgFileInBg, msgInBg
 			{ qstr("historyFileInRadialFgSelected"), Pair{ cColor("6ab4f4"), cColor("2e70a5") } }, // msgFileInBgSelected, msgInBgSelected
 			{ qstr("historyFileOutIconFg"), Pair{ cColor("4c9ce2"), cColor("2b5278") } }, // msgFileOutBg, msgOutBg
 			{ qstr("historyFileOutIconFgSelected"), Pair{ cColor("58abf3"), cColor("2e70a5") } }, // msgFileOutBgSelected, msgOutBgSelected
@@ -263,6 +263,14 @@ style::colorizer ColorizerFrom(
 			// callIconFg is used not only over callAnswerBg,
 			// so this contrast-forcing breaks other buttons.
 			//{ qstr("callIconFg"), Pair{ cColor("5ad1c1"), cColor("1b1f23") } }, // callAnswerBg, callBgOpaque
+		} };
+		result.lightnessMin = 64;
+		break;
+	case EmbeddedType::Zen:
+		result.keepContrast = base::flat_map<QLatin1String, Pair>{ {
+			{ qstr("activeButtonFg"), Pair{ cColor("4a5d8a"), cColor("121313") } }, // activeButtonBg, windowBg
+			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("6b7da8"), cColor("121313") } }, // profileVerifiedCheckBg, windowBg
+			{ qstr("overviewCheckFgActive"), Pair{ cColor("6b7da8"), cColor("121313") } }, // overviewCheckBgActive
 		} };
 		result.lightnessMin = 64;
 		break;
@@ -374,12 +382,12 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
 		},
 		EmbeddedScheme{
 			EmbeddedType::Night,
-			qColor("101011"),
+			qColor("485761"),
 			qColor("5ca7d4"),
-			qColor("3a3b3d"),
-			qColor("6b6e72"),
+			qColor("6b808d"),
+			qColor("6b808d"),
 			qColor("5ca7d4"),
-			name(tr::lng_settings_theme_black),
+			name(tr::lng_settings_theme_tinted),
 			":/gui/night.tdesktop-theme",
 			qColor("5288c1")
 		},
@@ -393,6 +401,17 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
 			name(tr::lng_settings_theme_night),
 			":/gui/night-green.tdesktop-theme",
 			qColor("3fc1b0")
+		},
+		EmbeddedScheme{
+			EmbeddedType::Zen,
+			qColor("101011"),
+			qColor("373f54"),
+			qColor("1c1d1f"),
+			qColor("6b6e72"),
+			qColor("90adf0"),
+			name(tr::lng_settings_theme_zen),
+			":/gui/zen.tdesktop-theme",
+			qColor("6b7da8")
 		},
 	};
 }
@@ -445,6 +464,17 @@ std::vector<QColor> DefaultAccentColors(EmbeddedType type) {
 			qColor("d27570"),
 			qColor("7b8799"),
 			qColor("cbac67"),
+		};
+	case EmbeddedType::Zen:
+		return {
+			qColor("6b7da8"),
+			qColor("6f9a8a"),
+			qColor("a77f96"),
+			qColor("a8916f"),
+			qColor("8a80b0"),
+			qColor("a87a7a"),
+			qColor("7d838c"),
+			qColor("a09a78"),
 		};
 	}
 	Unexpected("Type in Window::Theme::AccentColors.");
@@ -751,6 +781,7 @@ bool AccentColors::setFromSerialized(const QByteArray &serialized) {
 		case EmbeddedType::DayBlue:
 		case EmbeddedType::Night:
 		case EmbeddedType::NightGreen:
+		case EmbeddedType::Zen:
 			data.emplace(uncheckedType, color);
 			break;
 		default:
