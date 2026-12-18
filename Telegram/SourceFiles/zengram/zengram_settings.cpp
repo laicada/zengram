@@ -330,7 +330,7 @@ std::optional<KeywordMatch> FindKeyword(const QString &text) {
 	for (const auto &word : Loaded().keywordsList) {
 		const auto index = text.indexOf(word, 0, Qt::CaseInsensitive);
 		if (index >= 0 && (!result || index < result->from)) {
-			result = KeywordMatch{ index, int(index + word.size()) };
+			result = KeywordMatch{ int(index), int(index + word.size()) };
 		}
 	}
 	return result;
