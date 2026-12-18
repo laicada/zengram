@@ -131,28 +131,33 @@ bool DarkTasbarValueValid/* = false*/;
 
 [[nodiscard]] QImage WithCrack(QImage image, bool muted) {
 	const auto size = image.width() / image.devicePixelRatio();
-	const auto points = std::array<QPointF, 5>{ {
-		{ 0.50, 0.27 },
-		{ 0.465, 0.40 },
-		{ 0.535, 0.50 },
-		{ 0.47, 0.62 },
-		{ 0.50, 0.73 },
-	} };
-	auto path = QPainterPath(points[0] * size);
-	for (auto i = 1; i != int(points.size()); ++i) {
-		path.lineTo(points[i] * size);
-	}
 	auto p = QPainter(&image);
 	auto hq = PainterHighQualityEnabler(p);
-	auto pen = QPen(muted
-		? QColor(0x8a, 0x8d, 0x93)
-		: QColor(0xa9, 0xc3, 0xff));
-	pen.setWidthF(std::max(size * 0.06, 1.));
+	auto pen = QPen(muted ? QColor(0xd8, 0xd8, 0xdc) : QColor(Qt::white));
+	pen.setWidthF(std::max(size * (muted ? 0.025 : 0.035), 1.));
 	pen.setJoinStyle(Qt::RoundJoin);
 	pen.setCapStyle(Qt::FlatCap);
 	p.setPen(pen);
 	p.setBrush(Qt::NoBrush);
-	p.drawPath(path);
+	const auto draw = [&](std::initializer_list<QPointF> points) {
+		auto path = QPainterPath(*points.begin() * size);
+		for (auto i = points.begin() + 1; i != points.end(); ++i) {
+			path.lineTo(*i * size);
+		}
+		p.drawPath(path);
+	};
+	if (muted) {
+		draw({ { 0.50, 0.27 }, { 0.486, 0.32 }, { 0.504, 0.36 } });
+		draw({ { 0.50, 0.73 }, { 0.512, 0.68 }, { 0.498, 0.645 } });
+	} else {
+		draw({
+			{ 0.50, 0.27 },
+			{ 0.482, 0.36 },
+			{ 0.518, 0.45 },
+			{ 0.49, 0.55 },
+			{ 0.505, 0.63 },
+		});
+	}
 	return image;
 }
 
