@@ -11,12 +11,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/chat/torn_edge.h"
 #include "ui/image/image_prepare.h"
 #include "ui/cached_round_corners.h"
+#include "ui/painter.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
 
 namespace Ui {
 namespace {
+
+constexpr auto kZenGlowLayers = 3;
+constexpr auto kZenGlowOpacity = 0.035;
 
 using Corner = BubbleCornerRounding;
 
@@ -263,6 +267,23 @@ void PaintPatternBubble(QPainter &p, const SimpleBubble &args) {
 	p.setOpacity(wasOpacity);
 }
 
+void PaintZenGlow(QPainter &p, const SimpleBubble &args) {
+	auto hq = PainterHighQualityEnabler(p);
+	auto color = args.st->windowActiveTextFg()->c;
+	color.setAlphaF(kZenGlowOpacity);
+	p.setPen(Qt::NoPen);
+	p.setBrush(color);
+	const auto radius = float64(BubbleRadiusLarge());
+	const auto rect = QRectF(args.geometry);
+	for (auto i = 1; i <= kZenGlowLayers; ++i) {
+		const auto grow = float64(st::msgZenGlowStep * i);
+		p.drawRoundedRect(
+			rect.marginsAdded({ grow, grow, grow, grow }),
+			radius + grow,
+			radius + grow);
+	}
+}
+
 void PaintSolidBubble(QPainter &p, const SimpleBubble &args) {
 	const auto &st = args.st->messageStyle(args.outbg, args.selected);
 	const auto &bg = st.msgBg;
@@ -354,6 +375,9 @@ BubbleRounding BubbleRoundingForPiece(
 }
 
 void PaintBubble(QPainter &p, const SimpleBubble &args) {
+	if (args.outbg && ZenEffects()) {
+		PaintZenGlow(p, args);
+	}
 	if (UsePatternBubble(args)) {
 		PaintPatternBubble(p, args);
 	} else {
