@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/localimageloader.h"
 #include "storage/localstorage.h"
 #include "ui/boxes/confirm_box.h"
+#include "ui/chat/chat_style.h"
 #include "ui/chat/chat_theme.h"
 #include "ui/chat/chat_theme_readability.h"
 #include "ui/image/image_prepare.h"
@@ -53,6 +54,7 @@ namespace {
 
 constexpr auto kBackgroundSizeLimit = 25 * 1024 * 1024;
 constexpr auto kNightThemeFile = ":/gui/night.tdesktop-theme"_cs;
+constexpr auto kZenThemeFile = ":/gui/zen.tdesktop-theme"_cs;
 constexpr auto kDarkValueThreshold = 0.5;
 
 struct Applying {
@@ -569,12 +571,14 @@ void ChatBackground::start() {
 	_updates.events(
 	) | rpl::on_next([=](const BackgroundUpdate &update) {
 		refreshThemeWatcher();
+		Ui::SetZenEffects(IsZenTheme());
 		if (update.paletteChanged()) {
 			style::NotifyPaletteChanged();
 		}
 	}, _lifetime);
 
 	initialRead();
+	Ui::SetZenEffects(IsZenTheme());
 
 	Core::App().domain().activeSessionValue(
 	) | rpl::filter([=](Main::Session *session) {
@@ -1477,6 +1481,11 @@ void Revert() {
 
 QString NightThemePath() {
 	return kNightThemeFile.utf16();
+}
+
+bool IsZenTheme() {
+	return (Background()->themeObject().pathAbsolute
+		== kZenThemeFile.utf16());
 }
 
 bool IsNonDefaultBackground() {

@@ -26,6 +26,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Ui {
 namespace {
 
+auto ZenEffectsEnabled = false;
+
 void EnsureCorners(
 		CornersPixmaps &corners,
 		int radius,
@@ -1629,6 +1631,14 @@ void FillComplexEllipse(
 	p.setPen(Qt::NoPen);
 	p.setBrush(st->msgSelectOverlay());
 	p.drawEllipse(rect);
+}
+
+void SetZenEffects(bool enabled) {
+	ZenEffectsEnabled = enabled;
+}
+
+bool ZenEffects() {
+	return ZenEffectsEnabled;
 }
 
 } // namespace Ui

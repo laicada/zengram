@@ -54,6 +54,9 @@ inline constexpr auto kColorPatternsCount = Text::kMaxQuoteOutlines;
 inline constexpr auto kColorIndexCount = uint8(1 << 6);
 inline constexpr auto kSimpleColorIndexCount = uint8(7);
 
+void SetZenEffects(bool enabled);
+[[nodiscard]] bool ZenEffects();
+
 inline constexpr auto kDefaultBgOpacity = 0.12;
 inline constexpr auto kDefaultOutline1Opacity = 0.9;
 inline constexpr auto kDefaultOutline2Opacity = 0.3;
