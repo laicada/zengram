@@ -128,7 +128,6 @@ private:
 	void checkAppliedChatTheme();
 
 	void install();
-	void applyZengramDefault();
 	void setupReload();
 	[[nodiscard]] bool needReload() const;
 	void scheduleReload();

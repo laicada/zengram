@@ -9,8 +9,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_premium.h"
 #include "apiwrap.h"
-#include "core/application.h"
-#include "core/core_settings.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
 #include "data/data_file_origin.h"
@@ -32,8 +30,6 @@ namespace {
 constexpr auto kFirstReloadTimeout = 10 * crl::time(1000);
 constexpr auto kReloadTimeout = 3600 * crl::time(1000);
 constexpr auto kGiftThemesLimit = 24;
-constexpr auto kZengramDefaultSlug = "lxblack"_cs;
-constexpr auto kZengramDefaultAppliedKey = "zengram_default_theme_applied";
 
 [[nodiscard]] bool SamePaper(
 		const std::optional<WallPaper> &was,
@@ -251,34 +247,6 @@ CloudThemes::CloudThemes(not_null<Main::Session*> session)
 : _session(session)
 , _reloadCurrentTimer([=] { reloadCurrent(); }) {
 	setupReload();
-	applyZengramDefault();
-}
-
-void CloudThemes::applyZengramDefault() {
-	auto &settings = Core::App().settings();
-	if (settings.readPref<bool>(kZengramDefaultAppliedKey)) {
-		return;
-	}
-	const auto &object = Window::Theme::Background()->themeObject();
-	if (object.cloud.id
-		|| !Window::Theme::IsEmbeddedTheme(object.pathAbsolute)) {
-		settings.writePref<bool>(kZengramDefaultAppliedKey, true);
-		return;
-	}
-	_session->api().request(MTPaccount_GetTheme(
-		MTP_string(Format()),
-		MTP_inputThemeSlug(MTP_string(kZengramDefaultSlug.utf16()))
-	)).done([=](const MTPTheme &result) {
-		Core::App().settings().writePref<bool>(
-			kZengramDefaultAppliedKey,
-			true);
-		result.match([&](const MTPDtheme &data) {
-			const auto cloud = CloudTheme::Parse(_session, data, true);
-			if (cloud.documentId) {
-				applyFromDocument(cloud);
-			}
-		});
-	}).send();
 }
 
 void CloudThemes::setupReload() {
