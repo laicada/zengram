@@ -3794,6 +3794,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					controller->uiShow());
 				Zengram::AddRemindAction(_menu, item, controller->uiShow());
 				Zengram::AddHideSenderAction(_menu, item);
+				Zengram::AddMessageIdAction(_menu, item);
 			}
 		}
 		if (!actionText.isEmpty()) {

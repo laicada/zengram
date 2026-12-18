@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_slide_animation.h"
 #include "window/window_text_drop.h"
 #include "window/window_top_bar_wrap.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
@@ -732,6 +733,9 @@ bool MainWidget::filesOrForwardDrop(
 	if (data->hasFormat(u"application/x-td-forward"_q)) {
 		auto draft = Data::ForwardDraft{
 			.ids = session().data().takeMimeForwardIds(data),
+			.options = (Zengram::Enabled(Zengram::Option::ForwardNoAuthor)
+				? Data::ForwardOptions::NoSenderNames
+				: Data::ForwardOptions::PreserveInfo),
 		};
 		if (setForwardDraft(thread, std::move(draft))) {
 			return true;

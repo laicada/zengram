@@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "settings/sections/settings_zengram.h"
 
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
@@ -388,6 +389,13 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		.targetSection = PrivacySecurityId(),
 		.icon = { &st::menuIconLock },
 		.keywords = { u"security"_q, u"passcode"_q, u"password"_q, u"2fa"_q },
+	});
+
+	builder.addSectionButton({
+		.title = tr::lng_settings_section_zengram(),
+		.targetSection = ZengramId(),
+		.icon = { &st::menuIconCustomize },
+		.keywords = { u"zengram"_q, u"ghost"_q, u"deleted"_q, u"quiet"_q },
 	});
 
 	builder.addSectionButton({

@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/format_values.h"
 #include "ui/text/text_options.h"
 #include "ui/ui_utility.h"
+#include "zengram/zengram_peers.h"
 
 #include "styles/style_dialogs.h" // st::dialogsTextWidthMin
 
@@ -248,7 +249,17 @@ int Entry::lookupPinnedIndex(FilterId filterId) const {
 
 uint64 Entry::computeSortPosition(FilterId filterId) const {
 	const auto index = lookupPinnedIndex(filterId);
-	return index ? PinnedDialogPos(index) : _sortKeyByDate;
+	if (index) {
+		return PinnedDialogPos(index);
+	} else if (const auto history = asHistory()) {
+		if (_sortKeyByDate
+			&& Zengram::IsLocallyPinned(&session(), history->peer->id)) {
+			// Zengram: below server pins, above everything else.
+			return 0xFFFFFFF000000000ULL
+				+ ((_sortKeyByDate >> 32) & 0x7FFFFFFFULL);
+		}
+	}
+	return _sortKeyByDate;
 }
 
 bool Entry::hasUnreadUnmutedForSort() const {

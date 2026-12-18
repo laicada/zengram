@@ -27,6 +27,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_account.h"
 #include "zengram/zengram_settings.h"
+#include "dialogs/dialogs_main_list.h"
+#include "dialogs/dialogs_indexed_list.h"
+#include "dialogs/dialogs_row.h"
 
 #include <QtWidgets/QApplication>
 
@@ -38,6 +41,7 @@ namespace {
 
 const auto kOnlineAlerts = u"online_alerts"_q;
 const auto kHiddenSenders = u"hidden_senders"_q;
+const auto kLocalPins = u"local_pins"_q;
 const auto kQuietChats = u"quiet_chats"_q;
 const auto kNameHistory = u"name_history"_q;
 
@@ -171,8 +175,16 @@ void AddHideSenderAction(
 		&st::menuIconBlock);
 }
 
+void RefreshLocalPins(not_null<Main::Session*> session);
+
 void StartSession(not_null<Main::Session*> session) {
 	StartApp();
+
+	EnabledValue(
+		Option::LocalPins
+	) | rpl::skip(1) | rpl::on_next([=] {
+		RefreshLocalPins(session);
+	}, session->lifetime());
 
 	struct State {
 		base::flat_set<PeerId> online;
@@ -220,8 +232,8 @@ void FillPeerMenu(
 							"Quiet hours: %1.",
 							"Тихие часы: %1.")
 						: Tr(
-							"Added. Turn quiet hours on in Settings > Privacy (%1).",
-							"Добавлено. Включите тихие часы в Настройки → Конфиденциальность (%1)."))
+							"Added. Turn quiet hours on in Settings > Zengram (%1).",
+							"Добавлено. Включите тихие часы в Настройки → Zengram (%1)."))
 					.arg(FormatMinutes(QuietFrom())
 						+ QString::fromUtf8("–")
 						+ FormatMinutes(QuietTo())));
@@ -264,6 +276,51 @@ void FillPeerMenu(
 					"Zengram сообщит, когда человек появится в сети."));
 		},
 		&st::menuIconProfile);
+}
+
+} // namespace Zengram
+
+namespace Zengram {
+
+bool IsLocallyPinned(not_null<Main::Session*> session, PeerId peer) {
+	return Enabled(Option::LocalPins)
+		&& PeerInList(session, kLocalPins, peer);
+}
+
+void AddLocalPinAction(
+		not_null<History*> history,
+		const Ui::Menu::MenuCallback &addAction) {
+	if (!Enabled(Option::LocalPins) || history->isPinnedDialog(0)) {
+		return;
+	}
+	const auto session = &history->session();
+	const auto id = history->peer->id;
+	const auto pinned = PeerInList(session, kLocalPins, id);
+	addAction(
+		(pinned
+			? Tr("Unpin locally", "Открепить (локально)")
+			: Tr("Pin locally", "Закрепить локально")),
+		[=] {
+			SetPeerInList(session, kLocalPins, id, !pinned);
+			if (const auto strong = session->data().historyLoaded(id)) {
+				strong->updateChatListSortPosition();
+			}
+		},
+		pinned ? &st::menuIconUnpin : &st::menuIconPin);
+}
+
+void RefreshLocalPins(not_null<Main::Session*> session) {
+	auto list = std::vector<not_null<History*>>();
+	for (const auto &row : *session->data().chatsList()->indexed()) {
+		if (const auto history = row->history()) {
+			if (PeerInList(session, kLocalPins, history->peer->id)) {
+				list.push_back(history);
+			}
+		}
+	}
+	for (const auto &history : list) {
+		history->updateChatListSortPosition();
+	}
 }
 
 } // namespace Zengram

@@ -2263,6 +2263,8 @@ PRIVATE
     settings/sections/settings_stickers.h
     settings/sections/settings_websites.cpp
     settings/sections/settings_websites.h
+    settings/sections/settings_zengram.cpp
+    settings/sections/settings_zengram.h
     speech/speech_catalog.cpp
     speech/speech_catalog.h
     speech/speech_model_rules.cpp

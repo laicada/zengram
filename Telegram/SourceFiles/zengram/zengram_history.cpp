@@ -26,6 +26,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "zengram/zengram_settings.h"
 
+#include <QtGui/QClipboard>
+#include <QtGui/QGuiApplication>
+
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 
@@ -156,6 +159,18 @@ void AddEditHistoryAction(
 	menu->addAction(Tr("Edit history", "История правок"), [=] {
 		show->showBox(Box(EditHistoryBox, versions, current));
 	}, &st::menuIconEdit);
+}
+
+void AddMessageIdAction(
+		not_null<Ui::PopupMenu*> menu,
+		not_null<HistoryItem*> item) {
+	if (!Enabled(Option::ShowIds) || !item->isRegular()) {
+		return;
+	}
+	const auto id = QString::number(item->id.bare);
+	menu->addAction(u"ID: "_q + id, [=] {
+		QGuiApplication::clipboard()->setText(id);
+	}, &st::menuIconCopy);
 }
 
 void AddRemindAction(

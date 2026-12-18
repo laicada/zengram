@@ -132,6 +132,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -1961,6 +1962,11 @@ void Filler::fillContextMenuActions() {
 	addHidePromotion();
 	addToggleArchive();
 	addTogglePin();
+	if (const auto history = _thread ? _thread->asHistory() : nullptr) {
+		if (!_topic && !_sublist) {
+			Zengram::AddLocalPinAction(history, _addAction);
+		}
+	}
 	if (ViewProfileInChatsListContextMenu.value()) {
 		addInfo();
 	}
@@ -3115,6 +3121,10 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 	const auto showForwardOptions = !hasOnlyForcedForwardedInfo
 		&& (!hasRichPage
 			|| HistoryView::Controls::CanHideForwardAuthor(session, itemsList));
+	if (draft.options == Data::ForwardOptions::PreserveInfo
+		&& Zengram::Enabled(Zengram::Option::ForwardNoAuthor)) {
+		draft.options = Data::ForwardOptions::NoSenderNames;
+	}
 	draft.options = HistoryView::Controls::NormalizeForwardOptions(
 		session,
 		itemsList,

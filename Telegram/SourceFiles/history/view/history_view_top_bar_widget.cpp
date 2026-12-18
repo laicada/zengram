@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_columns.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
@@ -159,6 +160,11 @@ TopBarWidget::TopBarWidget(
 		}
 	});
 	_groupCall->setClickedCallback([=] { groupCall(); });
+	Zengram::EnabledValue(
+		Zengram::Option::HideCallButtons
+	) | rpl::skip(1) | rpl::on_next([=] {
+		updateControlsVisibility();
+	}, lifetime());
 	_menuToggle->addClickHandler([=](auto) { showPeerMenu(); });
 	_menuToggle->setAcceptBoth(true, true);
 	_infoToggle->setClickedCallback([=] { toggleInfoSection(); });
@@ -1457,7 +1463,10 @@ void TopBarWidget::updateControlsVisibility() {
 		}
 		return false;
 	}();
+	const auto zengramNoCalls = Zengram::Enabled(
+		Zengram::Option::HideCallButtons);
 	_call->setVisible(historyMode
+		&& !zengramNoCalls
 		&& callsEnabled
 		&& !_chooseForReportReason);
 	const auto groupCallsEnabled = [&] {
@@ -1472,6 +1481,7 @@ void TopBarWidget::updateControlsVisibility() {
 		return false;
 	}();
 	_groupCall->setVisible(historyMode
+		&& !zengramNoCalls
 		&& groupCallsEnabled
 		&& !_chooseForReportReason);
 

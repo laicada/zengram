@@ -35,6 +35,11 @@ void AddEditHistoryAction(
 	not_null<HistoryItem*> item,
 	std::shared_ptr<Ui::Show> show);
 
+// "ID: 123" in the message menu, copies the id, when ids are shown.
+void AddMessageIdAction(
+	not_null<Ui::PopupMenu*> menu,
+	not_null<HistoryItem*> item);
+
 // "Remind": forwards the message to Saved Messages as a scheduled message,
 // so Telegram itself notifies at the chosen time, on every device.
 void AddRemindAction(
