@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/message_field.h"
 
+#include "zengram/zengram_translate.h"
+
 #include "base/qthelp_url.h"
 #include "base/unixtime.h"
 #include "chat_helpers/emoji_suggestions_widget.h"
@@ -585,6 +587,7 @@ auto InitMessageFieldHandlers(MessageFieldHandlersArgs &&args)
 				args.linkValidator));
 		field->setEditLanguageCallback(DefaultEditLanguageCallback(show));
 		InitSpellchecker(show, field, args.fieldStyle != nullptr);
+		Zengram::InitFieldTranslate(show, field);
 	}
 	const auto style = std::make_shared<Ui::ChatStyle>(
 		session->colorIndicesValue());

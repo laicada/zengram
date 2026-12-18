@@ -222,6 +222,7 @@ public:
 		-> rpl::producer<ChatTypeFilter>;
 	[[nodiscard]] rpl::producer<bool> changeSearchFromArchiveRequests() const;
 	[[nodiscard]] rpl::producer<> resetSearchRestrictionsRequests() const;
+	void searchFiltersChanged();
 	[[nodiscard]] rpl::producer<> cancelSearchRequests() const;
 	[[nodiscard]] rpl::producer<> cancelSearchFromRequests() const;
 	[[nodiscard]] rpl::producer<> changeSearchFromRequests() const;

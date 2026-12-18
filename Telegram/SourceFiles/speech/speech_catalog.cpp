@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "speech/speech_catalog.h"
 
+#include "zengram/zengram_settings.h"
+
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "core/version.h"
@@ -226,7 +228,9 @@ bool Catalog::supported(not_null<Main::Session*> session) const {
 	}
 	const auto gate = session->appConfig().speechToText();
 	return (gate == u"enabled"_q)
-		|| (gate == u"premium"_q && session->premium());
+		|| (gate == u"premium"_q
+			&& (session->premium()
+				|| Zengram::Enabled(Zengram::Option::LocalTranscribe)));
 }
 
 rpl::producer<bool> Catalog::supportedValue(
@@ -254,6 +258,8 @@ rpl::producer<bool> Catalog::supportedValue(
 		rpl::merge(
 			strong->appConfig().refreshed(),
 			Data::AmPremiumValue(strong) | rpl::to_empty,
+			Zengram::EnabledValue(
+				Zengram::Option::LocalTranscribe) | rpl::to_empty,
 			_updates.events()
 		) | rpl::on_next([=] {
 			if (state->started) {

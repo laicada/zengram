@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_inner_widget.h"
 
+#include "zengram/zengram_search.h"
+
 #include "api/api_chat_filters.h"
 #include "api/api_feed_events.h"
 #include "api/api_read_metrics.h"
@@ -182,6 +184,7 @@ constexpr auto kPreviewPostsLimit = 3;
 [[nodiscard]] object_ptr<SearchEmpty> MakeSearchEmpty(
 		QWidget *parent,
 		SearchState state,
+		bool zengramFilters,
 		Fn<void()> resetSearchFilters) {
 	const auto query = state.query.trimmed();
 	const auto hashtag = !query.isEmpty() && (query[0] == '#');
@@ -200,7 +203,9 @@ constexpr auto kPreviewPostsLimit = 3;
 		&& !fromPeer;
 	const auto suggestAllChats = !waiting
 		&& state.tab == ChatSearchTab::MyMessages
-		&& (state.filter != ChatTypeFilter::All || !state.fromArchive);
+		&& (state.filter != ChatTypeFilter::All
+			|| !state.fromArchive
+			|| zengramFilters);
 	const auto icon = waiting
 		? SearchEmptyIcon::Search
 		: SearchEmptyIcon::NoResults;
@@ -1870,10 +1875,15 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 				? st::searchedBarFont->underline()
 				: st::searchedBarFont;
 			if (hasChatTypeFilter()) {
-				const auto text = (_searchState.filter == ChatTypeFilter::All
+				auto text = (_searchState.filter == ChatTypeFilter::All
 					&& !_searchState.fromArchive)
 					? tr::lng_search_filter_non_archived(tr::now)
 					: ChatTypeFilterLabel(_searchState.filter);
+				const auto zengram = Zengram::SearchFiltersLabel(
+					&session());
+				if (!zengram.isEmpty()) {
+					text = zengram + u" \xB7 "_q + text;
+				}
 				if (!_chatTypeFilterWidth) {
 					_chatTypeFilterWidth = filterFont->width(text);
 				}
@@ -4603,6 +4613,11 @@ void InnerWidget::dragPinnedFromTouch() {
 	updateReorderPinned(now);
 }
 
+void InnerWidget::searchFiltersChanged() {
+	_chatTypeFilterWidth = 0;
+	update();
+}
+
 bool InnerWidget::hasChatTypeFilter() const {
 	return !_searchResults.empty()
 		&& (_searchState.tab == ChatSearchTab::MyMessages);
@@ -5375,7 +5390,13 @@ void InnerWidget::refreshEmpty() {
 			}
 		} else if (_searchEmptyState != _searchState) {
 			_searchEmptyState = _searchState;
-			_searchEmpty = MakeSearchEmpty(this, _searchState, [=] {
+			_searchEmpty = MakeSearchEmpty(
+					this,
+					_searchState,
+					(_searchState.tab == ChatSearchTab::MyMessages
+						&& !_searchState.inChat
+						&& Zengram::SearchFiltersActive(&session())),
+					[=] {
 				_resetSearchRestrictionsRequests.fire({});
 			});
 			if (_controller->session().data().chatsListLoaded()) {
@@ -6350,6 +6371,7 @@ bool InnerWidget::chooseRow(
 				? &st::mediaPlayerMenuCheck
 				: nullptr);
 		}
+		Zengram::FillSearchFiltersMenu(_menu.get(), _controller);
 		_menu->popup(QCursor::pos());
 		return true;
 	}
