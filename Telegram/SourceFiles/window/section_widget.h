@@ -276,6 +276,12 @@ public:
 		QSize fill,
 		QRect clip,
 		bool paused = false);
+	static void PaintThemeBackground(
+		QPainter &p,
+		not_null<Ui::ChatTheme*> theme,
+		QSize fill,
+		QRect clip,
+		bool paused = false);
 
 protected:
 	void paintEvent(QPaintEvent *e) override;

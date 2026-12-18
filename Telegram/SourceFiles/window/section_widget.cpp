@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/section_widget.h"
 
+#include "base/timer.h"
 #include "boxes/premium_preview_box.h"
 #include "core/application.h"
 #include "data/data_changes.h"
@@ -25,10 +26,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwindow.h"
 #include "menu/menu_send.h"
 #include "settings/sections/settings_premium.h"
+#include "ui/chat/chat_style.h"
 #include "ui/chat/chat_theme.h"
 #include "ui/text/text_custom_emoji.h"
 #include "ui/toast/toast.h"
 #include "ui/painter.h"
+#include "ui/power_saving.h"
 #include "ui/ui_utility.h"
 #include "window/themes/window_theme.h"
 #include "window/section_memento.h"
@@ -44,6 +47,76 @@ namespace Window {
 namespace {
 
 constexpr auto kReactionRestrictionToastDuration = 5 * crl::time(1000);
+constexpr auto kZenWaterFrameDelay = crl::time(66);
+constexpr auto kZenWaterDownscale = 8;
+constexpr auto kZenWaterOpacity = 0.11;
+
+[[nodiscard]] bool ZenWaterAnimated() {
+	return Ui::ZenEffects() && !PowerSaving::On(PowerSaving::kChatBackground);
+}
+
+[[nodiscard]] rpl::producer<> ZenWaterTicks() {
+	static auto ticks = rpl::event_stream<>();
+	[[maybe_unused]] static const auto timer = [] {
+		const auto result = new base::Timer([] {
+			if (ZenWaterAnimated()) {
+				ticks.fire({});
+			}
+		});
+		result->callEach(kZenWaterFrameDelay);
+		return result;
+	}();
+	return ticks.events();
+}
+
+[[nodiscard]] QImage ZenWaterFrame(QSize fill, QColor color, crl::time now) {
+	static auto cache = QImage();
+	static auto cacheTime = crl::time(-1);
+	const auto size = QSize(
+		std::max(fill.width() / kZenWaterDownscale, 1),
+		std::max(fill.height() / kZenWaterDownscale, 1));
+	const auto frame = now / kZenWaterFrameDelay;
+	if (cache.size() == size && cacheTime == frame) {
+		return cache;
+	}
+	cacheTime = frame;
+	if (cache.size() != size) {
+		cache = QImage(size, QImage::Format_ARGB32_Premultiplied);
+	}
+	const auto t = (frame * kZenWaterFrameDelay) / 1000.;
+	const auto width = size.width();
+	const auto height = size.height();
+	const auto aspect = width / float64(height);
+	for (auto y = 0; y != height; ++y) {
+		const auto fy = y / float64(height);
+		const auto weight = 0.2 + 0.8 * fy * fy;
+		const auto line = reinterpret_cast<uint32*>(cache.scanLine(y));
+		for (auto x = 0; x != width; ++x) {
+			const auto fx = (x / float64(width)) * aspect;
+			const auto a = std::sin(
+				fx * 7. + t * 0.35 + std::sin(fy * 11. - t * 0.5) * 1.5);
+			const auto b = std::sin(
+				fy * (24. + fy * 18.) - t * 0.8 + std::sin(fx * 4. + t * 0.2));
+			const auto v = std::max(a * b, 0.);
+			const auto alpha = v * v * v * weight * kZenWaterOpacity;
+			const auto a8 = int(std::round(alpha * color.alpha()));
+			line[x] = (uint32(a8) << 24)
+				| (uint32(color.red() * a8 / 255) << 16)
+				| (uint32(color.green() * a8 / 255) << 8)
+				| uint32(color.blue() * a8 / 255);
+		}
+	}
+	return cache;
+}
+
+void PaintZenWater(QPainter &p, QSize fill) {
+	const auto frame = ZenWaterFrame(
+		fill,
+		st::windowActiveTextFg->c,
+		ZenWaterAnimated() ? crl::now() : crl::time(0));
+	auto hq = PainterHighQualityEnabler(p);
+	p.drawImage(QRect(QPoint(), fill), frame);
+}
 
 [[nodiscard]] rpl::producer<QString> PeerThemeTokenValue(
 		not_null<PeerData*> peer) {
@@ -244,6 +317,10 @@ AbstractSectionWidget::AbstractSectionWidget(
 	}) | rpl::flatten_latest() | rpl::on_next([=] {
 		update();
 	}, lifetime());
+
+	ZenWaterTicks() | rpl::on_next([=] {
+		update();
+	}, lifetime());
 }
 
 Main::Session &AbstractSectionWidget::session() const {
@@ -388,6 +465,18 @@ void SectionWidget::PaintBackground(
 }
 
 void SectionWidget::PaintBackground(
+		QPainter &p,
+		not_null<Ui::ChatTheme*> theme,
+		QSize fill,
+		QRect clip,
+		bool paused) {
+	PaintThemeBackground(p, theme, fill, clip, paused);
+	if (Ui::ZenEffects()) {
+		PaintZenWater(p, fill);
+	}
+}
+
+void SectionWidget::PaintThemeBackground(
 		QPainter &p,
 		not_null<Ui::ChatTheme*> theme,
 		QSize fill,
