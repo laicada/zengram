@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
+#include "ui/chat/chat_style.h"
 
 #include "styles/style_intro.h"
 #include "styles/style_layers.h"
@@ -805,7 +806,56 @@ void Widget::paintEvent(QPaintEvent *e) {
 		_showAnimation->paintContents(p);
 		return;
 	}
+	if (Ui::ZenEffects()) {
+		p.drawImage(0, 0, zenSplash());
+		return;
+	}
 	p.fillRect(e->rect(), st::windowBg);
+}
+
+const QImage &Widget::zenSplash() {
+	const auto ratio = style::DevicePixelRatio();
+	const auto size = this->size() * ratio;
+	const auto bg = st::windowBg->c;
+	if (_zenSplash.size() == size && _zenSplashBg == bg) {
+		return _zenSplash;
+	}
+	static const auto source = QImage(u":/gui/art/zen_grotto.jpg"_q);
+	_zenSplashBg = bg;
+	_zenSplash = QImage(size, QImage::Format_ARGB32_Premultiplied);
+	_zenSplash.fill(bg);
+	if (!source.isNull() && !size.isEmpty()) {
+		// Cover the window with the grotto, then sink it into the dark
+		// so the login form in the middle stays easy to read.
+		const auto scaled = source.size().scaled(
+			size,
+			Qt::KeepAspectRatioByExpanding);
+		const auto target = QRect(
+			QPoint(
+				(size.width() - scaled.width()) / 2,
+				(size.height() - scaled.height()) / 2),
+			scaled);
+		auto q = QPainter(&_zenSplash);
+		q.setRenderHint(QPainter::SmoothPixmapTransform);
+		q.drawImage(target, source);
+		auto dim = bg;
+		dim.setAlphaF(0.45);
+		q.fillRect(QRect(QPoint(), size), dim);
+		const auto center = QPointF(size.width() / 2., size.height() / 2.);
+		auto shade = QRadialGradient(
+			center,
+			std::max(size.width(), size.height()) * 0.45);
+		auto inner = bg;
+		inner.setAlphaF(0.68);
+		auto outer = bg;
+		outer.setAlphaF(0.);
+		shade.setColorAt(0., inner);
+		shade.setColorAt(0.6, inner);
+		shade.setColorAt(1., outer);
+		q.fillRect(QRect(QPoint(), size), shade);
+	}
+	_zenSplash.setDevicePixelRatio(ratio);
+	return _zenSplash;
 }
 
 void Widget::resizeEvent(QResizeEvent *e) {
