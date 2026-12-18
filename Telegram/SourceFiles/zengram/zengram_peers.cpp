@@ -30,6 +30,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_main_list.h"
 #include "dialogs/dialogs_indexed_list.h"
 #include "dialogs/dialogs_row.h"
+#include "data/notify/data_notify_settings.h"
+#include "zengram/zengram_screenshot.h"
 
 #include <QtWidgets/QApplication>
 
@@ -42,6 +44,8 @@ namespace {
 const auto kOnlineAlerts = u"online_alerts"_q;
 const auto kHiddenSenders = u"hidden_senders"_q;
 const auto kLocalPins = u"local_pins"_q;
+const auto kSilentChats = u"silent_chats"_q;
+const auto kMuteUntilReply = u"mute_until_reply"_q;
 const auto kQuietChats = u"quiet_chats"_q;
 const auto kNameHistory = u"name_history"_q;
 
@@ -186,6 +190,18 @@ void StartSession(not_null<Main::Session*> session) {
 		RefreshLocalPins(session);
 	}, session->lifetime());
 
+	// "Mute until I reply": the first outgoing message unmutes the chat.
+	session->data().newItemAdded(
+	) | rpl::filter([=](not_null<HistoryItem*> item) {
+		return item->out()
+			&& !item->isService()
+			&& PeerInList(session, kMuteUntilReply, item->history()->peer->id);
+	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
+		const auto peer = item->history()->peer;
+		SetPeerInList(session, kMuteUntilReply, peer->id, false);
+		session->data().notifySettings().update(peer, { .unmute = true });
+	}, session->lifetime());
+
 	struct State {
 		base::flat_set<PeerId> online;
 		crl::time started = 0;
@@ -218,6 +234,40 @@ void FillPeerMenu(
 	if (!peer->isSelf()) {
 		const auto session = &peer->session();
 		const auto id = peer->id;
+		const auto silent = PeerInList(session, kSilentChats, id);
+		addAction(
+			(silent
+				? Tr("Send with sound by default", "Отправлять со звуком")
+				: Tr("Send silently by default", "Отправлять без звука по умолчанию")),
+			[=] {
+				SetPeerInList(session, kSilentChats, id, !silent);
+				controller->showToast(silent
+					? Tr("Messages will be sent with sound.", "Сообщения снова отправляются со звуком.")
+					: Tr("Messages here will be sent without sound.", "Сообщения сюда будут отправляться без звука."));
+			},
+			&st::menuIconSilent);
+		addAction(
+			Tr("Screenshot of an area", "Скриншот области"),
+			[=] { StartAreaScreenshot(controller, peer); },
+			&st::menuIconPhoto);
+		const auto waiting = PeerInList(session, kMuteUntilReply, id);
+		addAction(
+			(waiting
+				? Tr("Cancel \"mute until I reply\"", "Отменить «без звука до ответа»")
+				: Tr("Mute until I reply", "Без звука, пока я не отвечу")),
+			[=] {
+				SetPeerInList(session, kMuteUntilReply, id, !waiting);
+				const auto settings = &session->data().notifySettings();
+				if (waiting) {
+					settings->update(peer, { .unmute = true });
+				} else {
+					settings->update(peer, { .forever = true });
+					controller->showToast(Tr(
+						"Muted until you send a message here.",
+						"Чат без звука, пока вы не напишете в него."));
+				}
+			},
+			&st::menuIconMute);
 		const auto quiet = PeerInList(session, kQuietChats, id);
 		addAction(
 			(quiet
@@ -321,6 +371,14 @@ void RefreshLocalPins(not_null<Main::Session*> session) {
 	for (const auto &history : list) {
 		history->updateChatListSortPosition();
 	}
+}
+
+} // namespace Zengram
+
+namespace Zengram {
+
+bool IsSilentChat(not_null<PeerData*> peer) {
+	return PeerInList(&peer->session(), kSilentChats, peer->id);
 }
 
 } // namespace Zengram

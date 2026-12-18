@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_histories.h"
 #include "data/data_thread.h"
 #include "history/history.h"
+#include "zengram/zengram_peers.h"
 
 namespace Api {
 
@@ -38,6 +39,11 @@ SendAction::SendAction(
 , options(options)
 , replyTo({ .messageId = { history->peer->id, thread->topicRootId() } }) {
 	replyTo.topicRootId = replyTo.messageId.msg;
+	if (!this->options.silent
+		&& !this->options.scheduled
+		&& Zengram::IsSilentChat(history->peer)) {
+		this->options.silent = true;
+	}
 }
 
 SendOptions DefaultSendWhenOnlineOptions() {

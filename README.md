@@ -56,6 +56,12 @@ on. Time spent in Zengram today is at the bottom of that section.
   profiles.
 - **Hide the stories bar** above the chat list and **hide call buttons** in
   chats and profiles.
+- **Keywords:** messages with words from your list are highlighted and
+  notify you even in muted chats.
+- **Chat menu:** "Send silently by default" for chosen chats, "Mute until I
+  reply" (the chat is unmuted as soon as you write there), "Screenshot of an
+  area" (drag a rectangle on the screen, it opens in the send box).
+- **Send images without compression** by default.
 - **Other:** hide sponsored messages in channels, keep the window on top.
 
 Deleted messages and edit history cover messages loaded while Zengram runs and

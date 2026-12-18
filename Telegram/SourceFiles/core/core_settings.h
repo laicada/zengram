@@ -422,9 +422,7 @@ public:
 	void setSendFilesWay(Ui::SendFilesWay way) {
 		_sendFilesWay = way;
 	}
-	[[nodiscard]] Ui::SendFilesWay sendFilesWay() const {
-		return _sendFilesWay;
-	}
+	[[nodiscard]] Ui::SendFilesWay sendFilesWay() const;
 	[[nodiscard]] bool sendSilentByDefault() const {
 		return _sendSilentByDefault;
 	}

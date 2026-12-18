@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/fields/input_field.h"
 #include "webrtc/webrtc_device_common.h"
 #include "window/section_widget.h"
+#include "zengram/zengram_settings.h"
 
 namespace Core {
 namespace {
@@ -1845,6 +1846,14 @@ void Settings::setLegacyEmojiVariants(QMap<QString, int> data) {
 	for (auto i = data.begin(), e = data.end(); i != e; ++i) {
 		_emojiVariants.emplace(i.key(), i.value());
 	}
+}
+
+Ui::SendFilesWay Settings::sendFilesWay() const {
+	auto result = _sendFilesWay;
+	if (Zengram::Enabled(Zengram::Option::SendUncompressed)) {
+		result.setSendImagesAsPhotos(false);
+	}
+	return result;
 }
 
 void Settings::resetOnLastLogout() {

@@ -47,6 +47,8 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::HideStoriesBar, "hide_stories_bar", false },
 	OptionInfo{ Option::HideCallButtons, "hide_call_buttons", false },
 	OptionInfo{ Option::LocalPins, "local_pins", false },
+	OptionInfo{ Option::SendUncompressed, "send_uncompressed", false },
+	OptionInfo{ Option::KeywordAlerts, "keyword_alerts", false },
 };
 
 constexpr auto kDefaultQuietFrom = 23 * 60;
@@ -59,7 +61,19 @@ struct State {
 	base::flat_map<Option, std::unique_ptr<rpl::variable<bool>>> values;
 	rpl::variable<int> quietFrom = kDefaultQuietFrom;
 	rpl::variable<int> quietTo = kDefaultQuietTo;
+	rpl::variable<QString> keywords;
+	QStringList keywordsList;
 };
+
+void ParseKeywords(State &state) {
+	state.keywordsList.clear();
+	for (const auto &part : state.keywords.current().split(',')) {
+		const auto word = part.trimmed();
+		if (!word.isEmpty()) {
+			state.keywordsList.push_back(word);
+		}
+	}
+}
 
 [[nodiscard]] State &Instance() {
 	static auto result = State();
@@ -93,6 +107,8 @@ void Load(State &state) {
 	};
 	state.quietFrom = minutes("quiet_from", kDefaultQuietFrom);
 	state.quietTo = minutes("quiet_to", kDefaultQuietTo);
+	state.keywords = object.value(u"keywords"_q).toString();
+	ParseKeywords(state);
 }
 
 [[nodiscard]] State &Loaded() {
@@ -119,6 +135,7 @@ void Save() {
 	}
 	object.insert(u"quiet_from"_q, Loaded().quietFrom.current());
 	object.insert(u"quiet_to"_q, Loaded().quietTo.current());
+	object.insert(u"keywords"_q, Loaded().keywords.current());
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QSaveFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly)) {
@@ -288,6 +305,35 @@ void SetQuietHours(int from, int to) {
 	state.quietFrom = from;
 	state.quietTo = to;
 	Save();
+}
+
+QString KeywordsText() {
+	return Loaded().keywords.current();
+}
+
+void SetKeywordsText(const QString &text) {
+	auto &state = Loaded();
+	state.keywords = text.trimmed();
+	ParseKeywords(state);
+	Save();
+}
+
+rpl::producer<QString> KeywordsValue() {
+	return Loaded().keywords.value();
+}
+
+std::optional<KeywordMatch> FindKeyword(const QString &text) {
+	if (text.isEmpty() || !Enabled(Option::KeywordAlerts)) {
+		return std::nullopt;
+	}
+	auto result = std::optional<KeywordMatch>();
+	for (const auto &word : Loaded().keywordsList) {
+		const auto index = text.indexOf(word, 0, Qt::CaseInsensitive);
+		if (index >= 0 && (!result || index < result->from)) {
+			result = KeywordMatch{ index, int(index + word.size()) };
+		}
+	}
+	return result;
 }
 
 rpl::producer<QString> QuietHoursLabel() {
