@@ -220,8 +220,8 @@ void FillPeerMenu(
 							"Quiet hours: %1.",
 							"Тихие часы: %1.")
 						: Tr(
-							"Added. Turn quiet hours on in Settings > Privacy (%1).",
-							"Добавлено. Включите тихие часы в Настройки → Конфиденциальность (%1)."))
+							"Added. Turn quiet hours on in Settings > Zengram (%1).",
+							"Добавлено. Включите тихие часы в Настройки → Zengram (%1)."))
 					.arg(FormatMinutes(QuietFrom())
 						+ QString::fromUtf8("–")
 						+ FormatMinutes(QuietTo())));

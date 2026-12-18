@@ -25,8 +25,8 @@ upstream: see [LICENSE](LICENSE) and [LEGAL](LEGAL).
 
 ## Zengram features
 
-Settings → Privacy and Security has the Zengram sections. Every option is off
-until you turn it on.
+All options are in Settings → Zengram, and every one is off until you turn it
+on. Time spent in Zengram today is at the bottom of that section.
 
 - **Ghost mode:** don't send read receipts, always appear offline, don't send
   "typing...", view stories without marking them as viewed.
@@ -46,8 +46,7 @@ until you turn it on.
 - **Undo send:** a sent message waits 5 seconds, with "Undo" in a toast.
 - **Quiet hours:** pick chats with "Add to quiet hours" in their menu; their
   notifications are silent at the time set in Settings (23:00–08:00 at first).
-- **Other:** hide sponsored messages in channels, keep the window on top, and
-  see how much time you spent in Zengram today.
+- **Other:** hide sponsored messages in channels, keep the window on top.
 
 Deleted messages and edit history cover messages loaded while Zengram runs and
 are kept until it quits. Some of these options go against the Telegram API

@@ -1192,6 +1192,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_download_finish_failed" = "File download could not be completed.\n\nWould you like to try again?";
 
 "lng_settings_section_privacy" = "Privacy and Security";
+"lng_settings_section_zengram" = "Zengram";
 
 "lng_local_storage_title" = "Local storage";
 "lng_local_storage_image#one" = "{count} image";

@@ -1,0 +1,291 @@
+/*
+This file is part of Zengram, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#include "settings/sections/settings_zengram.h"
+
+#include "lang/lang_keys.h"
+#include "settings/sections/settings_main.h"
+#include "settings/settings_builder.h"
+#include "settings/settings_common.h"
+#include "settings/settings_common_session.h"
+#include "ui/layers/generic_box.h"
+#include "ui/vertical_list.h"
+#include "ui/widgets/buttons.h"
+#include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/labels.h"
+#include "ui/wrap/vertical_layout.h"
+#include "window/window_session_controller.h"
+#include "zengram/zengram_settings.h"
+
+#include "styles/style_boxes.h"
+#include "styles/style_layers.h"
+#include "styles/style_menu_icons.h"
+#include "styles/style_settings.h"
+
+namespace Settings {
+namespace {
+
+using namespace Builder;
+using ::Zengram::Option;
+using ::Zengram::Tr;
+
+void QuietHoursBox(not_null<Ui::GenericBox*> box) {
+	box->setTitle(rpl::single(Tr("Quiet hours", "Тихие часы")));
+	const auto from = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		rpl::single(Tr("From (HH:MM)", "С (ЧЧ:ММ)")),
+		::Zengram::FormatMinutes(::Zengram::QuietFrom())));
+	const auto to = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		rpl::single(Tr("To (HH:MM)", "До (ЧЧ:ММ)")),
+		::Zengram::FormatMinutes(::Zengram::QuietTo())));
+	Ui::AddDividerText(box->verticalLayout(), rpl::single(Tr(
+		"Chats are added to quiet hours from their menu.",
+		"Чаты добавляются в тихие часы через их меню (⋮).")));
+	box->setFocusCallback([=] {
+		from->setFocusFast();
+	});
+	box->addButton(tr::lng_settings_save(), [=] {
+		const auto fromValue = ::Zengram::ParseMinutes(from->getLastText());
+		const auto toValue = ::Zengram::ParseMinutes(to->getLastText());
+		if (!fromValue) {
+			from->showError();
+		} else if (!toValue) {
+			to->showError();
+		} else {
+			::Zengram::SetQuietHours(*fromValue, *toValue);
+			box->closeBox();
+		}
+	});
+	box->addButton(tr::lng_cancel(), [=] {
+		box->closeBox();
+	});
+}
+
+void AddToggle(
+		SectionBuilder &builder,
+		const char *id,
+		Option option,
+		QString title,
+		QStringList keywords) {
+	const auto toggle = builder.addButton({
+		.id = u"zengram/"_q + QString::fromLatin1(id),
+		.title = rpl::single(title),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = ::Zengram::EnabledValue(option),
+		.keywords = std::move(keywords),
+	});
+	if (toggle) {
+		toggle->toggledChanges(
+		) | rpl::filter([=](bool enabled) {
+			return (enabled != ::Zengram::Enabled(option));
+		}) | rpl::on_next([=](bool enabled) {
+			::Zengram::SetEnabled(option, enabled);
+		}, toggle->lifetime());
+	}
+}
+
+void BuildGhostSection(SectionBuilder &builder) {
+	builder.addSkip(st::settingsPrivacySkip);
+	builder.addSubsectionTitle({
+		.id = u"zengram/ghost"_q,
+		.title = rpl::single(Tr("Ghost mode", "Режим «призрак»")),
+		.keywords = { u"ghost"_q, u"privacy"_q },
+	});
+	AddToggle(
+		builder,
+		"ghost_read",
+		Option::GhostRead,
+		Tr("Don't send read receipts", "Не отправлять «прочитано»"),
+		{ u"ghost"_q, u"read"_q });
+	AddToggle(
+		builder,
+		"ghost_online",
+		Option::GhostOnline,
+		Tr("Always appear offline", "Всегда «не в сети»"),
+		{ u"ghost"_q, u"online"_q, u"offline"_q });
+	AddToggle(
+		builder,
+		"ghost_typing",
+		Option::GhostTyping,
+		Tr("Don't send \"typing...\"", "Не показывать «печатает…»"),
+		{ u"ghost"_q, u"typing"_q });
+	AddToggle(
+		builder,
+		"ghost_stories",
+		Option::GhostStories,
+		Tr("View stories anonymously", "Смотреть истории незаметно"),
+		{ u"ghost"_q, u"stories"_q });
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Chats you open still look read here, but senders keep seeing "
+		"them as unread. Other Telegram apps on your account are not "
+		"affected.",
+		"Открытые чаты у вас выглядят прочитанными, но собеседник "
+		"по-прежнему видит сообщения непрочитанными. На другие "
+		"приложения Telegram с вашим аккаунтом это не влияет.")));
+}
+
+void BuildHistorySection(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/history"_q,
+		.title = rpl::single(Tr("Message history", "История сообщений")),
+		.keywords = { u"deleted"_q, u"edited"_q },
+	});
+	AddToggle(
+		builder,
+		"keep_deleted",
+		Option::KeepDeleted,
+		Tr("Keep deleted messages", "Сохранять удалённые сообщения"),
+		{ u"deleted"_q, u"messages"_q });
+	AddToggle(
+		builder,
+		"keep_edits",
+		Option::KeepEdits,
+		Tr("Keep edit history", "Сохранять историю правок"),
+		{ u"edited"_q, u"history"_q });
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Messages that others delete stay in the chat with the "
+		"\"deleted\" mark. Previous versions of edited messages are in "
+		"the message menu. Both work for messages loaded while Zengram is "
+		"running, and are kept until you quit it.",
+		"Сообщения, которые удалил собеседник, остаются в чате с пометкой "
+		"«удалено». Прошлые версии изменённых сообщений — в меню "
+		"сообщения, пункт «История правок». Работает для сообщений, "
+		"загруженных, пока Zengram открыт, и хранится до выхода из него.")));
+}
+
+void BuildMessagesSection(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/messages"_q,
+		.title = rpl::single(Tr(
+			"Sending and notifications",
+			"Отправка и уведомления")),
+		.keywords = { u"undo"_q, u"quiet"_q },
+	});
+	AddToggle(
+		builder,
+		"undo_send",
+		Option::UndoSend,
+		Tr("Undo send (5 seconds)", "Отмена отправки (5 секунд)"),
+		{ u"undo"_q, u"send"_q });
+	AddToggle(
+		builder,
+		"quiet_hours",
+		Option::QuietHours,
+		Tr("Quiet hours for chosen chats", "Тихие часы для выбранных чатов"),
+		{ u"quiet"_q, u"night"_q, u"mute"_q });
+	builder.addButton({
+		.id = u"zengram/quiet_hours_time"_q,
+		.title = rpl::single(Tr("Quiet hours time", "Время тихих часов")),
+		.st = &st::settingsButtonNoIcon,
+		.label = ::Zengram::QuietHoursLabel(),
+		.onClick = [=] {
+			controller->show(Box(QuietHoursBox));
+		},
+		.keywords = { u"quiet"_q, u"night"_q },
+	});
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Add a chat to quiet hours from its menu. \"Remind me\", "
+		"\"Alert when online\" and \"Hide messages from…\" are in the "
+		"message and chat menus.",
+		"Чат добавляется в тихие часы через его меню. «Напомнить», "
+		"«Уведомить, когда в сети» и «Скрыть сообщения от…» — в меню "
+		"сообщений и чатов.")));
+}
+
+void BuildOtherSection(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/other"_q,
+		.title = rpl::single(Tr("Other", "Разное")),
+		.keywords = { u"ads"_q, u"window"_q },
+	});
+	AddToggle(
+		builder,
+		"hide_ads",
+		Option::HideAds,
+		Tr("Hide sponsored messages", "Скрывать рекламу в каналах"),
+		{ u"ads"_q, u"sponsored"_q });
+	AddToggle(
+		builder,
+		"window_on_top",
+		Option::WindowOnTop,
+		Tr("Keep window on top", "Окно поверх всех окон"),
+		{ u"window"_q, u"top"_q });
+	builder.addSkip();
+
+	// Time spent today: a quiet line at the very bottom.
+	builder.addDividerText(::Zengram::UsageTodayValue(
+	) | rpl::map([](int seconds) {
+		return Tr("Today in Zengram: ", "Сегодня в Zengram: ")
+			+ ::Zengram::FormatUsage(seconds);
+	}));
+}
+
+void BuildZengramSectionContent(SectionBuilder &builder) {
+	BuildGhostSection(builder);
+	BuildHistorySection(builder);
+	BuildMessagesSection(builder);
+	BuildOtherSection(builder);
+}
+
+class ZengramSettings : public Section<ZengramSettings> {
+public:
+	ZengramSettings(
+		QWidget *parent,
+		not_null<Window::SessionController*> controller);
+
+	[[nodiscard]] rpl::producer<QString> title() override;
+
+private:
+	void setupContent();
+
+};
+
+const auto kMeta = BuildHelper({
+	.id = ZengramSettings::Id(),
+	.parentId = MainId(),
+	.title = &tr::lng_settings_section_zengram,
+	.icon = &st::menuIconCustomize,
+}, [](SectionBuilder &builder) {
+	BuildZengramSectionContent(builder);
+});
+
+const SectionBuildMethod kZengramSection = kMeta.build;
+
+ZengramSettings::ZengramSettings(
+	QWidget *parent,
+	not_null<Window::SessionController*> controller)
+: Section(parent, controller) {
+	setupContent();
+}
+
+rpl::producer<QString> ZengramSettings::title() {
+	return tr::lng_settings_section_zengram();
+}
+
+void ZengramSettings::setupContent() {
+	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+	build(content, kZengramSection);
+	Ui::ResizeFitChild(this, content);
+}
+
+} // namespace
+
+Type ZengramId() {
+	return ZengramSettings::Id();
+}
+
+} // namespace Settings
