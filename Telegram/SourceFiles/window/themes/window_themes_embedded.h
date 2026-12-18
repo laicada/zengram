@@ -25,7 +25,12 @@ enum class EmbeddedType {
 	Night,
 	NightGreen,
 	Zen,
+	ZenObsidian,
+	ZenDepth,
 };
+
+// Zengram: ZEN and its variants share the ZEN effects.
+[[nodiscard]] bool IsZenType(EmbeddedType type);
 
 struct EmbeddedScheme {
 	EmbeddedType type = EmbeddedType();

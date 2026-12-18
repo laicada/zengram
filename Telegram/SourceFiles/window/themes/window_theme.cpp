@@ -1484,8 +1484,13 @@ QString NightThemePath() {
 }
 
 bool IsZenTheme() {
-	return (Background()->themeObject().pathAbsolute
-		== kZenThemeFile.utf16());
+	const auto &path = Background()->themeObject().pathAbsolute;
+	if (path == kZenThemeFile.utf16()) {
+		return true;
+	}
+	const auto schemes = EmbeddedThemes();
+	const auto i = ranges::find(schemes, path, &EmbeddedScheme::path);
+	return (i != end(schemes)) && IsZenType(i->type);
 }
 
 bool IsNonDefaultBackground() {

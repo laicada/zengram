@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/chat/chat_theme.h"
 #include "ui/style/style_palette_colorizer.h"
 #include "window/themes/window_theme.h"
+#include "lang/lang_instance.h"
 
 #include <QtGui/QGuiApplication>
 #include <QtGui/QPalette>
@@ -274,6 +275,22 @@ style::colorizer ColorizerFrom(
 		} };
 		result.lightnessMin = 64;
 		break;
+	case EmbeddedType::ZenObsidian:
+		result.keepContrast = base::flat_map<QLatin1String, Pair>{ {
+			{ qstr("activeButtonFg"), Pair{ cColor("6a7083"), cColor("0b0c0c") } }, // activeButtonBg, windowBg
+			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("9195a3"), cColor("0b0c0c") } }, // profileVerifiedCheckBg, windowBg
+			{ qstr("overviewCheckFgActive"), Pair{ cColor("9195a3"), cColor("0b0c0c") } }, // overviewCheckBgActive
+		} };
+		result.lightnessMin = 64;
+		break;
+	case EmbeddedType::ZenDepth:
+		result.keepContrast = base::flat_map<QLatin1String, Pair>{ {
+			{ qstr("activeButtonFg"), Pair{ cColor("427a92"), cColor("0d1420") } }, // activeButtonBg, windowBg
+			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("6399b0"), cColor("0d1420") } }, // profileVerifiedCheckBg, windowBg
+			{ qstr("overviewCheckFgActive"), Pair{ cColor("6399b0"), cColor("0d1420") } }, // overviewCheckBgActive
+		} };
+		result.lightnessMin = 64;
+		break;
 	}
 	ApplyColorizerAccent(result, color);
 	return result;
@@ -350,6 +367,16 @@ void Colorize(EmbeddedScheme &scheme, const style::colorizer &colorizer) {
 	}
 }
 
+namespace {
+
+// Zengram strings are not in the cloud language packs.
+[[nodiscard]] QString ZenVariantName(const char *english, const char *russian) {
+	const auto ru = Lang::GetInstance().id().startsWith(u"ru"_q);
+	return QString::fromUtf8(ru ? russian : english);
+}
+
+} // namespace
+
 std::vector<EmbeddedScheme> EmbeddedThemes() {
 	const auto qColor = [](auto hex) {
 		return style::ColorFromHex(hex);
@@ -413,7 +440,39 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
 			":/gui/zen.tdesktop-theme",
 			qColor("6b7da8")
 		},
+		EmbeddedScheme{
+			EmbeddedType::ZenObsidian,
+			qColor("0b0c0c"),
+			qColor("272930"),
+			qColor("161718"),
+			qColor("6b6e72"),
+			qColor("ccd2e2"),
+			rpl::deferred([] {
+				return rpl::single(ZenVariantName("Obsidian", "Обсидиан"));
+			}),
+			":/gui/zen-obsidian.tdesktop-theme",
+			qColor("9195a3")
+		},
+		EmbeddedScheme{
+			EmbeddedType::ZenDepth,
+			qColor("0d1420"),
+			qColor("2d456e"),
+			qColor("16203a"),
+			qColor("5a6a80"),
+			qColor("84d8fc"),
+			rpl::deferred([] {
+				return rpl::single(ZenVariantName("Depth", "Глубина"));
+			}),
+			":/gui/zen-depth.tdesktop-theme",
+			qColor("6399b0")
+		},
 	};
+}
+
+bool IsZenType(EmbeddedType type) {
+	return (type == EmbeddedType::Zen)
+		|| (type == EmbeddedType::ZenObsidian)
+		|| (type == EmbeddedType::ZenDepth);
 }
 
 std::vector<QColor> DefaultAccentColors(EmbeddedType type) {
@@ -475,6 +534,28 @@ std::vector<QColor> DefaultAccentColors(EmbeddedType type) {
 			qColor("a87a7a"),
 			qColor("7d838c"),
 			qColor("a09a78"),
+		};
+	case EmbeddedType::ZenObsidian:
+		return {
+			qColor("9195a3"),
+			qColor("6b7da8"),
+			qColor("7f9a90"),
+			qColor("a3929b"),
+			qColor("a39a85"),
+			qColor("8a86a3"),
+			qColor("a38a8a"),
+			qColor("7d838c"),
+		};
+	case EmbeddedType::ZenDepth:
+		return {
+			qColor("6399b0"),
+			qColor("6b7da8"),
+			qColor("5fa39a"),
+			qColor("8a80b0"),
+			qColor("a77f96"),
+			qColor("a8916f"),
+			qColor("7d8c9c"),
+			qColor("4f8fc4"),
 		};
 	}
 	Unexpected("Type in Window::Theme::AccentColors.");
@@ -782,6 +863,8 @@ bool AccentColors::setFromSerialized(const QByteArray &serialized) {
 		case EmbeddedType::Night:
 		case EmbeddedType::NightGreen:
 		case EmbeddedType::Zen:
+		case EmbeddedType::ZenObsidian:
+		case EmbeddedType::ZenDepth:
 			data.emplace(uncheckedType, color);
 			break;
 		default:
