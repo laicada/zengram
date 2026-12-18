@@ -1990,16 +1990,23 @@ void SetupDefaultThemes(
 		button->setCheckAlignment(style::al_top);
 		button->resizeToWidth(button->width());
 	}
-	block->resize(block->width(), buttons[0]->height());
+	// Zengram: more than five themes (ZEN variants) wrap into two rows.
+	const auto total = int(buttons.size());
+	const auto perRow = (total > 5) ? ((total + 1) / 2) : total;
+	const auto rows = (total + perRow - 1) / perRow;
+	const auto rowSkip = st::settingsThemeMinSkip;
+	block->resize(
+		block->width(),
+		rows * buttons[0]->height() + (rows - 1) * rowSkip);
 	block->widthValue(
-	) | rpl::on_next([buttons = std::move(buttons)](int width) {
+	) | rpl::on_next([=, buttons = std::move(buttons)](int width) {
 		Expects(!buttons.empty());
 
 		const auto padding = st::settingsButtonNoIcon.padding;
 		width -= padding.left() + padding.right();
 		const auto desired = st::settingsThemePreviewSize.width();
-		const auto count = int(buttons.size());
-		const auto skips = count - 1;
+		const auto count = perRow;
+		const auto skips = std::max(count - 1, 1);
 		const auto minSkip = st::settingsThemeMinSkip;
 		const auto single = [&] {
 			if (width >= skips * minSkip + count * desired) {
@@ -2012,11 +2019,24 @@ void SetupDefaultThemes(
 		}
 		const auto fullSkips = width - count * single;
 		const auto skip = fullSkips / float64(skips);
-		auto left = padding.left() + 0.;
-		for (const auto button : buttons) {
+		auto top = 0;
+		auto rowHeight = 0;
+		for (auto i = 0; i != int(buttons.size()); ++i) {
+			const auto button = buttons[i];
+			const auto column = i % perRow;
+			if (column == 0 && i > 0) {
+				top += rowHeight + rowSkip;
+				rowHeight = 0;
+			}
 			button->resizeToWidth(single);
-			button->moveToLeft(int(base::SafeRound(left)), 0);
-			left += button->width() + skip;
+			button->moveToLeft(
+				int(base::SafeRound(padding.left() + column * (single + skip))),
+				top);
+			rowHeight = std::max(rowHeight, button->height());
+		}
+		const auto height = top + rowHeight;
+		if (block->height() != height) {
+			block->resize(block->width(), height);
 		}
 	}, block->lifetime());
 
