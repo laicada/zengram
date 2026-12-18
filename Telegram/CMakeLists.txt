@@ -2943,6 +2943,8 @@ PRIVATE
     zengram/zengram_history.h
     zengram/zengram_peers.cpp
     zengram/zengram_peers.h
+    zengram/zengram_screenshot.cpp
+    zengram/zengram_screenshot.h
     zengram/zengram_send.cpp
     zengram/zengram_send.h
     zengram/zengram_settings.cpp

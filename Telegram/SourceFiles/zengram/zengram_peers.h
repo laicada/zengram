@@ -52,6 +52,9 @@ void AddHideSenderAction(
 	not_null<Ui::PopupMenu*> menu,
 	not_null<HistoryItem*> item);
 
+// Silent chats: messages to them are sent without sound by default.
+[[nodiscard]] bool IsSilentChat(not_null<PeerData*> peer);
+
 // Local pins: chats kept on top of the list only on this computer,
 // below the chats pinned on the server, without the server limit.
 [[nodiscard]] bool IsLocallyPinned(

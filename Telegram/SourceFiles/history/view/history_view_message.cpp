@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/unread_badge.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -3208,6 +3209,16 @@ void Message::paintText(
 	}
 
 	auto highlightRequest = context.computeHighlightCache();
+	auto selection = context.selection;
+	if (selection.empty()) {
+		// Zengram: keywords look selected.
+		const auto &original = data()->originalText().text;
+		if (const auto match = Zengram::FindKeyword(original)) {
+			selection = TextSelection(
+				uint16(std::min(match->from, 0xFFFF)),
+				uint16(std::min(match->till, 0xFFFF)));
+		}
+	}
 	const auto textContext = Ui::Text::PaintContext{
 		.position = trect.topLeft(),
 		.availableWidth = std::max(textRealWidth(), trect.width()),
@@ -3221,7 +3232,7 @@ void Message::paintText(
 		.now = context.now,
 		.pausedEmoji = context.paused || On(PowerSaving::kEmojiChat),
 		.pausedSpoiler = context.paused || On(PowerSaving::kChatSpoiler),
-		.selection = context.selection,
+		.selection = selection,
 		.highlight = needRippleMask
 			? &rippleRequest
 			: (highlightRequest ? &*highlightRequest : nullptr),

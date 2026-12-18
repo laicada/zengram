@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_settings.h"
 
 #include <QtGui/QWindow>
 #include <QtGui/QGuiApplication>
@@ -386,6 +387,12 @@ System::SkipState System::computeSkipState(
 		: notification.reactionOrVoteSender;
 	if (Core::Quitting() || !allowsNotifications(&thread->session())) {
 		return { SkipState::Skip };
+	}
+	if (messageType
+		&& !item->out()
+		&& Zengram::FindKeyword(item->originalText().text)) {
+		// Zengram: keywords notify even in muted chats.
+		return withSilent(SkipState::DontSkip);
 	}
 
 	if (messageType) {

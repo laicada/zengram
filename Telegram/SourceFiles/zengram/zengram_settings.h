@@ -27,6 +27,8 @@ enum class Option {
 	HideStoriesBar,   // Hide the stories bar above the chat list.
 	HideCallButtons,  // Hide call buttons in chat and profile.
 	LocalPins,        // Pin chats locally, beyond the server limit.
+	SendUncompressed, // Send images as files by default.
+	KeywordAlerts,    // Highlight keywords and notify even in muted chats.
 };
 
 [[nodiscard]] bool Enabled(Option option);
@@ -43,6 +45,17 @@ void SetQuietHours(int from, int to);
 [[nodiscard]] bool QuietNow();
 [[nodiscard]] QString FormatMinutes(int minutes);
 [[nodiscard]] std::optional<int> ParseMinutes(const QString &text);
+
+// Keywords: comma separated, matched case-insensitively.
+[[nodiscard]] QString KeywordsText();
+void SetKeywordsText(const QString &text);
+[[nodiscard]] rpl::producer<QString> KeywordsValue();
+struct KeywordMatch {
+	int from = 0;
+	int till = 0;
+};
+// Empty unless KeywordAlerts is on and the text has a keyword.
+[[nodiscard]] std::optional<KeywordMatch> FindKeyword(const QString &text);
 
 [[nodiscard]] QString Tr(const char *english, const char *russian);
 

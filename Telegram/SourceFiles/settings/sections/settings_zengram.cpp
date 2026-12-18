@@ -67,6 +67,30 @@ void QuietHoursBox(not_null<Ui::GenericBox*> box) {
 	});
 }
 
+void KeywordsBox(not_null<Ui::GenericBox*> box) {
+	box->setTitle(rpl::single(Tr("Keywords", "Ключевые слова")));
+	const auto field = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		rpl::single(Tr("Words, comma separated", "Слова через запятую")),
+		::Zengram::KeywordsText()));
+	Ui::AddDividerText(box->verticalLayout(), rpl::single(Tr(
+		"Messages with these words are highlighted and notify you "
+		"even in muted chats. Case does not matter.",
+		"Сообщения с этими словами подсвечиваются и приходят "
+		"уведомлением даже из чатов без звука. Регистр не важен.")));
+	box->setFocusCallback([=] {
+		field->setFocusFast();
+	});
+	box->addButton(tr::lng_settings_save(), [=] {
+		::Zengram::SetKeywordsText(field->getLastText());
+		box->closeBox();
+	});
+	box->addButton(tr::lng_cancel(), [=] {
+		box->closeBox();
+	});
+}
+
 void AddToggle(
 		SectionBuilder &builder,
 		const char *id,
@@ -195,11 +219,40 @@ void BuildMessagesSection(SectionBuilder &builder) {
 		},
 		.keywords = { u"quiet"_q, u"night"_q },
 	});
+	AddToggle(
+		builder,
+		"keyword_alerts",
+		Option::KeywordAlerts,
+		Tr("Keyword alerts", "Ключевые слова"),
+		{ u"keyword"_q, u"highlight"_q, u"mention"_q });
+	builder.addButton({
+		.id = u"zengram/keywords"_q,
+		.title = rpl::single(Tr("Keywords list", "Список слов")),
+		.st = &st::settingsButtonNoIcon,
+		.label = ::Zengram::KeywordsValue(
+		) | rpl::map([](const QString &text) {
+			return text.isEmpty() ? Tr("None", "Не задано") : text;
+		}),
+		.onClick = [=] {
+			controller->show(Box(KeywordsBox));
+		},
+		.keywords = { u"keyword"_q },
+	});
+	AddToggle(
+		builder,
+		"send_uncompressed",
+		Option::SendUncompressed,
+		Tr("Send images without compression", "Отправлять фото без сжатия"),
+		{ u"compress"_q, u"file"_q, u"photo"_q });
 	builder.addSkip();
 	builder.addDividerText(rpl::single(Tr(
+		"\"Send silently by default\", \"Mute until I reply\" and "
+		"\"Screenshot of an area\" are in a chat's menu. "
 		"Add a chat to quiet hours from its menu. \"Remind me\", "
 		"\"Alert when online\" and \"Hide messages from…\" are in the "
 		"message and chat menus.",
+		"«Отправлять без звука по умолчанию», «Без звука, пока я не "
+		"отвечу» и «Скриншот области» — в меню чата. "
 		"Чат добавляется в тихие часы через его меню. «Напомнить», "
 		"«Уведомить, когда в сети» и «Скрыть сообщения от…» — в меню "
 		"сообщений и чатов.")));
