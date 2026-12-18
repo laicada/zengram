@@ -24,6 +24,7 @@ enum class EmbeddedType {
 	Default,
 	Night,
 	NightGreen,
+	Zen,
 };
 
 struct EmbeddedScheme {

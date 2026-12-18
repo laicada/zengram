@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/file_location.h"
 #include "core/update_checker.h"
 #include "core/version.h"
+#include "data/data_cloud_themes.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
 #include "data/data_session.h"
@@ -30,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/storage_account.h"
 #include "ui/power_saving.h"
 #include "window/themes/window_theme.h"
+#include "window/themes/window_theme_preview.h"
 #include "window/window_saved_windows.h"
 
 #include <QtCore/QDirIterator>
@@ -351,6 +353,7 @@ void finish() {
 
 void InitialLoadTheme();
 bool ApplyDefaultNightMode();
+void ApplyZengramDefaultTheme();
 void readLangPack();
 
 void start() {
@@ -373,7 +376,9 @@ void start() {
 		applyReadContext(std::move(context));
 
 		_settingsRewriteNeeded = true;
-		ApplyDefaultNightMode();
+		if (!ApplyDefaultNightMode()) {
+			ApplyZengramDefaultTheme();
+		}
 		return;
 	}
 	LOG(("App Info: reading settings..."));
@@ -1236,7 +1241,9 @@ void InitialLoadTheme() {
 }
 
 bool ApplyDefaultNightMode() {
-	if (Window::Theme::IsNightMode()
+	const auto NightByDefault = Platform::IsMacStoreBuild();
+	if (!NightByDefault
+		|| Window::Theme::IsNightMode()
 		|| _themeKeyDay
 		|| _themeKeyNight
 		|| _themeKeyLegacy) {
@@ -1246,6 +1253,25 @@ bool ApplyDefaultNightMode() {
 	Window::Theme::ToggleNightMode();
 	Window::Theme::KeepApplied();
 	return true;
+}
+
+void ApplyZengramDefaultTheme() {
+	auto file = QFile(u":/gui/zengram-black.tdesktop-theme"_q);
+	if (!file.open(QIODevice::ReadOnly)) {
+		return;
+	}
+	const auto content = file.readAll();
+	const auto path = _basePath + u"zengram-black.tdesktop-theme"_q;
+	auto copy = QFile(path);
+	if (copy.open(QIODevice::WriteOnly)) {
+		copy.write(content);
+	}
+	Core::App().settings().setSystemDarkModeEnabled(false);
+	Core::App().startSettingsAndBackground();
+	if (auto preview = Window::Theme::PreviewFromFile(content, path, {})) {
+		Window::Theme::Apply(std::move(preview));
+		Window::Theme::KeepApplied();
+	}
 }
 
 Window::Theme::Saved readThemeAfterSwitch() {
