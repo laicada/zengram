@@ -190,11 +190,6 @@ private:
 
 	std::unique_ptr<Window::SlideAnimation> _showAnimation;
 
-	// ZEN theme: grotto splash behind the login steps.
-	[[nodiscard]] const QImage &zenSplash();
-	QImage _zenSplash;
-	QColor _zenSplashBg;
-
 	std::vector<details::Step*> _stepHistory;
 	rpl::lifetime _stepLifetime;
 

@@ -56,7 +56,11 @@ namespace {
 }
 
 [[nodiscard]] QColor QrActiveColor() {
-	return QColor(0x40, 0xA7, 0xE3); // Default windowBgActive.
+	return QColor(0x0b, 0x0b, 0x0c); // Zengram: black, like the app icon.
+}
+
+[[nodiscard]] QColor QrLogoColor() {
+	return QColor(0xec, 0xec, 0xee);
 }
 
 [[nodiscard]] not_null<Ui::RpWidget*> PrepareQrWidget(
@@ -573,7 +577,10 @@ QImage TelegramLogoImage() {
 		p.setBrush(QrActiveColor());
 		p.setPen(Qt::NoPen);
 		p.drawEllipse(QRect(QPoint(), size));
-		st::introQrPlane.paintInCenter(p, QRect(QPoint(), size));
+		st::introQrPlane.paintInCenter(
+			p,
+			QRect(QPoint(), size),
+			QrLogoColor());
 	}
 	return result;
 }
