@@ -1,0 +1,3 @@
+# Tag of the release to post to the Telegram channel.
+# Change it on main to post that release again (see telegram-release.yml).
+v0.0.1
