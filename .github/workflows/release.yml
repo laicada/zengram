@@ -1,0 +1,55 @@
+name: Release from build
+
+# Publishes a GitHub release from the files of a finished "Windows installer"
+# run, without compiling again: the run's artifact is downloaded, the files are
+# renamed to the release version and attached to a new release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Id of a successful Windows installer run."
+        required: true
+      version:
+        description: "Release version, without the leading v."
+        required: true
+  push:
+    branches: [claude/project-thread-j7xyfv]
+    paths: [.github/workflows/release.yml, zengram/release/**]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.inputs.run_id || '50405584173' }}
+      VERSION: ${{ github.event.inputs.version || '0.0.1' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build.
+        run: |
+          set -e
+          SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq .head_sha)
+          echo "SHA=$SHA" >> $GITHUB_ENV
+          mkdir art dist
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir art
+          find art -type f
+          cp art/*/Zengram-setup-x64-*.exe "dist/Zengram-setup-x64-$VERSION.exe"
+          cp art/*/Zengram-portable-x64-*.zip "dist/Zengram-portable-x64-$VERSION.zip"
+          ls -la dist
+
+      - name: Publish.
+        run: |
+          set -e
+          NOTES="zengram/release/notes-$VERSION.md"
+          [ -f "$NOTES" ] || NOTES=/dev/null
+          gh release create "v$VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "Zengram $VERSION" \
+            --notes-file "$NOTES"
