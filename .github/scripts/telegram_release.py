@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Post a GitHub release of Zengram to the Telegram channel.
+"""Post a short text about a Zengram release to the Telegram channel.
 
-Reads the release by tag through the GitHub API and sends one message to the
-channel through the Bot API: the title, the release notes and a button for
-each file. The files themselves are not uploaded, because a bot may send at
-most 50 MB and the builds are larger.
+Minimal on purpose: the release title and a few lines, no buttons, no links.
+The files are uploaded to the channel by hand.
+
+The text is .github/telegram/<tag>.txt when that file exists, otherwise the
+first paragraph of the release notes.
 
 Environment:
-  TELEGRAM_BOT_TOKEN  bot token (repository secret)
-  TELEGRAM_CHAT_ID    channel id or @username; a bare id such as 5869148172
-                      is also tried as -1005869148172
+  TELEGRAM_BOT_TOKEN  bot token
+  TELEGRAM_CHAT_ID    channel id, for example -1005869148172
+  TELEGRAM_EDIT_ID    optional id of an existing post to rewrite instead of
+                      sending a new one
   GITHUB_TOKEN, GITHUB_REPOSITORY, RELEASE_TAG
 """
 import html
@@ -20,7 +22,7 @@ import sys
 import urllib.error
 import urllib.request
 
-LIMIT = 4096
+NOTES_DIR = os.path.join(os.path.dirname(__file__), "..", "telegram")
 
 
 def request(url, data=None, headers=None):
@@ -38,76 +40,36 @@ def request(url, data=None, headers=None):
             raise e
 
 
-def inline(text):
-    text = html.escape(text, quote=False)
-    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
-    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
-    text = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<i>\1</i>", text)
-    text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
-                  lambda m: '<a href="%s">%s</a>' % (html.escape(m.group(2)), m.group(1)),
-                  text)
-    return text
+def strip_markdown(text):
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    return text.strip()
 
 
-def markdown_to_html(md):
-    lines = []
-    for line in md.replace("\r\n", "\n").split("\n"):
-        stripped = line.strip()
-        heading = re.match(r"#{1,6}\s+(.*)", stripped)
-        bullet = re.match(r"[-*+]\s+(.*)", stripped)
-        if heading:
-            lines.append("<b>%s</b>" % inline(heading.group(1)))
-        elif bullet:
-            lines.append("• " + inline(bullet.group(1)))
-        else:
-            lines.append(inline(stripped))
-    text = "\n".join(lines)
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+def short_notes(release):
+    path = os.path.join(NOTES_DIR, release["tag_name"] + ".txt")
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    body = (release.get("body") or "").replace("\r\n", "\n").strip()
+    first = re.split(r"\n\s*\n", body, maxsplit=1)[0] if body else ""
+    return strip_markdown(first)
 
 
-def size_label(size):
-    return "%d МБ" % round(size / 1024 / 1024)
-
-
-def button_label(name, size):
-    lower = name.lower()
-    if "setup" in lower or lower.endswith((".exe", ".msi")):
-        kind = "Установщик"
-    elif "portable" in lower or lower.endswith(".zip"):
-        kind = "Портативная"
-    else:
-        kind = name
-    return "⬇ %s (%s)" % (kind, size_label(size))
-
-
-def build_message(release):
+def build_text(release):
     title = release.get("name") or release["tag_name"]
     head = "<b>%s</b>" % html.escape(title, quote=False)
-    tail = '\n\n<a href="%s">Страница релиза на GitHub</a>' % html.escape(release["html_url"])
-    body = markdown_to_html(release.get("body") or "")
-    text = head + ("\n\n" + body if body else "") + tail
-    if len(text) > LIMIT:
-        # Cut the plain notes (not the HTML) so no tag is left open.
-        room = LIMIT - len(head) - len(tail) - 10
-        plain = html.escape(re.sub(r"<[^>]+>", "", html.unescape(body)), quote=False)
-        text = head + "\n\n" + plain[:room].rstrip() + "…" + tail
-    return text
-
-
-def chat_candidates(chat):
-    chat = chat.strip()
-    if chat.startswith("@") or chat.startswith("-"):
-        return [chat]
-    if chat.isdigit():
-        return ["-100" + chat, chat, "-" + chat]
-    return ["@" + chat]
+    notes = html.escape(short_notes(release), quote=False)
+    return head + ("\n\n" + notes if notes else "")
 
 
 def main():
     token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
-    chat = os.environ["TELEGRAM_CHAT_ID"]
+    chat = os.environ["TELEGRAM_CHAT_ID"].strip()
     repo = os.environ["GITHUB_REPOSITORY"]
     tag = os.environ["RELEASE_TAG"].strip()
+    edit_id = os.environ.get("TELEGRAM_EDIT_ID", "").strip()
     gh_headers = {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
                   "Accept": "application/vnd.github+json"}
 
@@ -118,30 +80,24 @@ def main():
     if release.get("draft"):
         sys.exit("Release %s is a draft, not posting." % tag)
 
-    keyboard = [[{"text": button_label(a["name"], a["size"]),
-                  "url": a["browser_download_url"]}]
-                for a in sorted(release.get("assets", []),
-                                key=lambda a: "setup" not in a["name"].lower())]
     payload = {
-        "text": build_message(release),
+        "chat_id": chat,
+        "text": build_text(release),
         "parse_mode": "HTML",
         "link_preview_options": {"is_disabled": True},
     }
-    if keyboard:
-        payload["reply_markup"] = {"inline_keyboard": keyboard}
-
-    api = "https://api.telegram.org/bot%s/sendMessage" % token
-    errors = []
-    for candidate in chat_candidates(chat):
-        result = request(api, dict(payload, chat_id=candidate))
-        if result.get("ok"):
-            print("Posted %s to chat %s (message %s)."
-                  % (tag, candidate, result["result"]["message_id"]))
-            if candidate != chat.strip():
-                print("::notice::Channel chat_id that works: %s" % candidate)
-            return
-        errors.append("%s: %s" % (candidate, result.get("description")))
-    sys.exit("Telegram refused the post. " + "; ".join(errors))
+    api = "https://api.telegram.org/bot%s/" % token
+    if edit_id:
+        payload["message_id"] = int(edit_id)
+        payload["reply_markup"] = {"inline_keyboard": []}
+        result = request(api + "editMessageText", payload)
+    else:
+        result = request(api + "sendMessage", payload)
+    if not result.get("ok"):
+        sys.exit("Telegram refused the post: %s" % result.get("description"))
+    message_id = result["result"]["message_id"]
+    print("::notice::%s %s in %s, message %s"
+          % ("Rewrote" if edit_id else "Posted", tag, chat, message_id))
 
 
 if __name__ == "__main__":

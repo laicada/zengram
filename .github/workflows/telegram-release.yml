@@ -1,7 +1,7 @@
 name: Telegram release post
 
-# Posts a Zengram release to the Telegram channel: the notes and a download
-# button for each file. Runs
+# Posts a short text about a Zengram release to the Telegram channel (the
+# files are uploaded there by hand). Runs
 # - from the Windows build, right after it publishes a release (a release made
 #   with the workflow token raises no "release" event of its own);
 # - when someone publishes a release by hand;
@@ -47,16 +47,21 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           tag="${INPUT_TAG:-$RELEASE_TAG}"
+          edit=""
           if [ -z "$tag" ] && [ -f .github/telegram-post ]; then
-            tag="$(grep -m1 -v '^\s*#' .github/telegram-post | tr -d '[:space:]')"
+            lines="$(grep -v '^\s*#' .github/telegram-post | sed '/^\s*$/d')"
+            tag="$(echo "$lines" | grep -v '^edit:' | head -1 | tr -d '[:space:]')"
+            edit="$(echo "$lines" | sed -n 's/^edit:\s*//p' | head -1 | tr -d '[:space:]')"
           fi
           if [ -z "$tag" ]; then echo "::error::No tag to post."; exit 1; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "edit=$edit" >> "$GITHUB_OUTPUT"
 
       - name: Post to Telegram.
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID || '5869148172' }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID || '-1005869148172' }}
+          TELEGRAM_EDIT_ID: ${{ steps.tag.outputs.edit }}
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: |
