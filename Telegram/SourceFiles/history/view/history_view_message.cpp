@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_message.h"
 
+#include "ui/chat/chat_style.h"
+
 #include "api/api_suggest_post.h"
 #include "api/api_transcribes.h"
 #include "base/qt/qt_key_modifiers.h"
@@ -1782,7 +1784,10 @@ int Message::marginTop() const {
 	auto result = 0;
 	if (!isHidden()) {
 		if (isAttachedToPrevious()) {
-			result += st::msgMarginTopAttached;
+			// ZEN: keep a small gap so grouped bubbles don't stick.
+			result += Ui::ZenEffects()
+				? st::msgZenAttachedSkip
+				: st::msgMarginTopAttached;
 		} else {
 			result += st::msgMargin.top();
 		}
