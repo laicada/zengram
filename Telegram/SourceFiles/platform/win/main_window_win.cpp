@@ -637,9 +637,26 @@ void MainWindow::updateTaskbarAndIconCounters() {
 	SendMessage(_hWnd, WM_SETICON, ICON_BIG, (LPARAM)(_iconBig ? _iconBig : _iconSmall));
 	if (taskbarList) {
 		if (counter > 0) {
+			// Windows 11 puts the overlay outside the icon's top right corner.
+			static const auto kOverlayOutside
+				= (QOperatingSystemVersion::current().microVersion() >= 22000);
 			const auto pixmap = [&](int size) {
-				return Ui::PixmapFromImage(Window::GenerateCounterLayer(
-					Tray::CounterLayerArgs(size, counter, muted)));
+				auto layer = Window::GenerateCounterLayer(
+					Tray::CounterLayerArgs(size, counter, muted));
+				if (kOverlayOutside) {
+					auto moved = QImage(
+						layer.size(),
+						QImage::Format_ARGB32_Premultiplied);
+					moved.fill(Qt::transparent);
+					const auto full = layer.width();
+					const auto inner = (full * 3) / 4;
+					auto p = QPainter(&moved);
+					p.setRenderHint(QPainter::SmoothPixmapTransform);
+					p.drawImage(QRect(0, full - inner, inner, inner), layer);
+					p.end();
+					layer = std::move(moved);
+				}
+				return Ui::PixmapFromImage(std::move(layer));
 			};
 			QIcon iconOverlay;
 			iconOverlay.addPixmap(pixmap(16));
