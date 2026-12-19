@@ -1,5 +1,5 @@
 # Release to post to the Telegram channel when this file changes on main
-# (see telegram-release.yml). "delete:" lists old channel message ids to
-# remove after posting, for replacing a post.
+# (see telegram-release.yml). "edit: <id>" rewrites that existing channel
+# post instead of sending a new one.
 v0.0.1
-delete: 3
+edit: 3
