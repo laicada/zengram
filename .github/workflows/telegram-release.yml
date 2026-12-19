@@ -1,0 +1,67 @@
+name: Telegram release post
+
+# Posts a Zengram release to the Telegram channel: the notes and a download
+# button for each file. Runs
+# - from the Windows build, right after it publishes a release (a release made
+#   with the workflow token raises no "release" event of its own);
+# - when someone publishes a release by hand;
+# - by hand from the Actions tab, for any tag;
+# - when .github/telegram-post on main changes: write a tag in it to post
+#   that release once more.
+# Needs the TELEGRAM_BOT_TOKEN secret. The channel is TELEGRAM_CHAT_ID below,
+# or the repository variable of that name if it is set.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to post, for example v0.0.1"
+        required: true
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: [".github/telegram-post"]
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Pick the tag.
+        id: tag
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tag="${INPUT_TAG:-$RELEASE_TAG}"
+          if [ -z "$tag" ] && [ -f .github/telegram-post ]; then
+            tag="$(grep -m1 -v '^\s*#' .github/telegram-post | tr -d '[:space:]')"
+          fi
+          if [ -z "$tag" ]; then echo "::error::No tag to post."; exit 1; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Post to Telegram.
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID || '5869148172' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "::error::Secret TELEGRAM_BOT_TOKEN is not set."
+            exit 1
+          fi
+          python3 .github/scripts/telegram_release.py
