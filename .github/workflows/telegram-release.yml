@@ -1,14 +1,15 @@
 name: Telegram release post
 
-# Posts a Zengram release to the Telegram channel: the notes and a download
-# button for each file. Runs
+# Posts a Zengram release to the Telegram channel: the files themselves and a
+# short caption. Runs
 # - from the Windows build, right after it publishes a release (a release made
 #   with the workflow token raises no "release" event of its own);
 # - when someone publishes a release by hand;
 # - by hand from the Actions tab, for any tag;
 # - when .github/telegram-post on main changes: write a tag in it to post
 #   that release once more.
-# Needs the TELEGRAM_BOT_TOKEN secret. The channel is TELEGRAM_CHAT_ID below,
+# Needs the TELEGRAM_BOT_TOKEN secret, and TELEGRAM_API_ID + TELEGRAM_API_HASH
+# (from my.telegram.org) for files over 50 MB. The channel is TELEGRAM_CHAT_ID below,
 # or the repository variable of that name if it is set.
 
 on:
@@ -47,16 +48,50 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           tag="${INPUT_TAG:-$RELEASE_TAG}"
+          delete=""
           if [ -z "$tag" ] && [ -f .github/telegram-post ]; then
-            tag="$(grep -m1 -v '^\s*#' .github/telegram-post | tr -d '[:space:]')"
+            lines="$(grep -v '^\s*#' .github/telegram-post | sed '/^\s*$/d')"
+            tag="$(echo "$lines" | grep -v '^delete:' | head -1 | tr -d '[:space:]')"
+            delete="$(echo "$lines" | sed -n 's/^delete:\s*//p' | head -1 | tr -d '[:space:]')"
           fi
           if [ -z "$tag" ]; then echo "::error::No tag to post."; exit 1; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "delete=$delete" >> "$GITHUB_OUTPUT"
+
+      # Bots may upload only 50 MB through api.telegram.org; a local Bot API
+      # server raises that to 2 GB. It needs an app id from my.telegram.org.
+      - name: Start a local Bot API server.
+        id: server
+        shell: bash
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ -z "$TELEGRAM_API_ID" ] || [ -z "$TELEGRAM_API_HASH" ]; then
+            echo "::warning::TELEGRAM_API_ID / TELEGRAM_API_HASH not set, using the cloud Bot API (files up to 50 MB)."
+            exit 0
+          fi
+          docker run -d --name bot-api -p 8081:8081 \
+            -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TELEGRAM_LOCAL=1 \
+            aiogram/telegram-bot-api:latest
+          for i in $(seq 1 60); do
+            if curl -sf "http://127.0.0.1:8081/bot${TELEGRAM_BOT_TOKEN}/getMe" > /dev/null; then
+              echo "url=http://127.0.0.1:8081" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs bot-api
+          echo "::error::Local Bot API server did not start."
+          exit 1
 
       - name: Post to Telegram.
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID || '5869148172' }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID || '-1005869148172' }}
+          TELEGRAM_API_URL: ${{ steps.server.outputs.url }}
+          TELEGRAM_DELETE_IDS: ${{ steps.tag.outputs.delete }}
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: |

@@ -1,3 +1,5 @@
-# Tag of the release to post to the Telegram channel.
-# Change it on main to post that release again (see telegram-release.yml).
+# Release to post to the Telegram channel when this file changes on main
+# (see telegram-release.yml). "delete:" lists old channel message ids to
+# remove after posting, for replacing a post.
 v0.0.1
+delete: 3
