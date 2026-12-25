@@ -1,0 +1,26 @@
+name: Release 0.1.2
+on: push
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: notes.md
+          sparse-checkout-cone-mode: false
+      - run: |
+          url=https://github.com/laicada/zengram_old/releases/download/build-0.1.2
+          curl -fsSLO "$url/Zengram-setup-x64-0.1.2.exe"
+          curl -fsSLO "$url/Zengram-portable-x64-0.1.2.zip"
+          sha256sum -c <<'S'
+          c8513ee7d051f476a3b41a6591995bd6079587338348396b3c152437269dbba2  Zengram-setup-x64-0.1.2.exe
+          cbb485ab8fbe366038f9bdc7b03e14eb0547a3a2da370f2efc296a971395df83  Zengram-portable-x64-0.1.2.zip
+          S
+          gh release create v0.1.2 --target a6c2619b3cd523f3c6933439d709fe0e58315097 --latest \
+            --title "Zengram 0.1.2" --notes-file notes.md \
+            Zengram-setup-x64-0.1.2.exe Zengram-portable-x64-0.1.2.zip
