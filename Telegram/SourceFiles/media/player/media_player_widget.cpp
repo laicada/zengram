@@ -36,6 +36,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Media {
 namespace Player {
+namespace {
+
+[[nodiscard]] bool SameTrack(const AudioMsgId &a, const AudioMsgId &b) {
+	return a.audio()
+		&& (a.audio() == b.audio())
+		&& (a.contextId() == b.contextId());
+}
+
+} // namespace
 
 Widget::Widget(
 	QWidget *parent,
@@ -106,17 +115,16 @@ Widget::Widget(
 		_playbackSlider->setValue(value);
 	});
 	_playbackSlider->setChangeProgressCallback([=](float64 value) {
-		if (_type != AudioMsgId::Type::Song) {
-			return; // Round video seek is not supported for now :(
+		if (!canSeek()) {
+			return;
 		}
 		_playbackProgress->setValue(value, false);
 		handleSeekProgress(value);
 	});
 	_playbackSlider->setChangeFinishedCallback([=](float64 value) {
-		if (_type != AudioMsgId::Type::Song) {
-			return; // Round video seek is not supported for now :(
+		if (canSeek()) {
+			_playbackProgress->setValue(value, false);
 		}
-		_playbackProgress->setValue(value, false);
 		handleSeekFinished(value);
 	});
 	_playPause->setClickedCallback([=] {
@@ -336,7 +344,7 @@ void Widget::setShadowGeometryToLeft(int x, int y, int w, int h) {
 
 void Widget::showShadowAndDropdowns() {
 	_shadow->show();
-	_playbackSlider->setVisible(_type == AudioMsgId::Type::Song);
+	_playbackSlider->setVisible(canSeek());
 	if (_volumeHidden) {
 		_volumeHidden = false;
 		_volume->show();
@@ -384,6 +392,12 @@ not_null<Ui::RpWidget*> Widget::rightControls() {
 void Widget::handleSeekProgress(float64 progress) {
 	if (!_lastDurationMs) return;
 
+	const auto current = instance()->current(_type);
+	if (_seekPositionMs < 0) {
+		_seekId = current;
+	} else if (!SameTrack(_seekId, current)) {
+		return;
+	}
 	const auto positionMs = std::clamp(
 		static_cast<crl::time>(progress * _lastDurationMs),
 		crl::time(0),
@@ -397,11 +411,18 @@ void Widget::handleSeekProgress(float64 progress) {
 }
 
 void Widget::handleSeekFinished(float64 progress) {
-	if (!_lastDurationMs) return;
-
+	if (_seekPositionMs < 0) {
+		return;
+	}
 	_seekPositionMs = -1;
 
-	instance()->finishSeeking(_type, progress);
+	// The track could change while the slider was being dragged.
+	const auto id = base::take(_seekId);
+	if (SameTrack(id, instance()->current(_type))) {
+		instance()->finishSeeking(_type, progress);
+	} else {
+		updateTimeLabel();
+	}
 }
 
 void Widget::resizeEvent(QResizeEvent *e) {
@@ -652,12 +673,25 @@ bool Widget::hasPlaybackSpeedControl() const {
 		&& Media::Audio::SupportsSpeedControl();
 }
 
+bool Widget::canSeek() const {
+	if (_type == AudioMsgId::Type::Song) {
+		return true;
+	}
+	const auto current = instance()->current(_type);
+	const auto document = current.audio();
+	const auto item = document
+		? document->owner().message(current.contextId())
+		: nullptr;
+	const auto media = item ? item->media() : nullptr;
+	return media && !media->ttlSeconds();
+}
+
 void Widget::updateControlsVisibility() {
 	_repeatToggle->setVisible(_type == AudioMsgId::Type::Song);
 	_orderToggle->setVisible(_type == AudioMsgId::Type::Song);
 	_speedToggle->setVisible(hasPlaybackSpeedControl());
 	if (!_shadow->isHidden()) {
-		_playbackSlider->setVisible(_type == AudioMsgId::Type::Song);
+		_playbackSlider->setVisible(canSeek());
 	}
 	updateControlsGeometry();
 }

@@ -25,6 +25,13 @@ constexpr auto kTrackOpacity = 0.2;
 constexpr auto kShadowInnerStop = 0.7;
 constexpr auto kGhostJump = 0.9;
 
+[[nodiscard]] float64 DistanceToCenter(QRect rthumb, QPoint point) {
+	const auto center = rthumb.center();
+	const auto dx = float64(point.x() - center.x());
+	const auto dy = float64(point.y() - center.y());
+	return sqrt(dx * dx + dy * dy);
+}
+
 } // namespace
 
 VideoMessageSeek::VideoMessageSeek(Fn<void()> repaint)
@@ -59,11 +66,16 @@ bool VideoMessageSeek::grabPoint(QRect rthumb, QPoint point) const {
 	if (radius <= band) {
 		return false;
 	}
-	const auto center = rthumb.center();
-	const auto dx = float64(point.x() - center.x());
-	const auto dy = float64(point.y() - center.y());
-	const auto distance = sqrt(dx * dx + dy * dy);
+	const auto distance = DistanceToCenter(rthumb, point);
 	return (distance >= radius - band) && (distance <= radius);
+}
+
+bool VideoMessageSeek::ringPoint(QRect rthumb, QPoint point) const {
+	const auto ring = (rthumb.width() / 2.)
+		- st::historyVideoMessageSeekInset;
+	const auto distance = DistanceToCenter(rthumb, point);
+	return std::abs(distance - ring)
+		<= st::historyVideoMessageSeekDotSize / 2.;
 }
 
 void VideoMessageSeek::paint(
@@ -76,13 +88,18 @@ void VideoMessageSeek::paint(
 		bool inTTLViewer) {
 	const auto st = context.st;
 	if (_shown != shown) {
+		const auto from = _shownAnimation.value(_shown ? 1. : 0.);
 		_shown = shown;
 		_shownAnimation.start(
 			_repaint,
-			shown ? 0. : 1.,
+			from,
 			shown ? 1. : 0.,
 			shown ? kShowDuration : kHideDuration,
 			shown ? anim::easeOutBack : anim::linear);
+	}
+	if (!seeking && playback >= 0.) {
+		// Playback is not available while restarting or fading out.
+		_progress = playback;
 	}
 	const auto amount = _shownAnimation.value(shown ? 1. : 0.);
 	const auto value = (seeking || (playback < 0. && amount > 0.))
