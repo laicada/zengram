@@ -27,6 +27,17 @@ void AbstractSocket::logError(int errorCode, const QString &errorText) {
 	const auto log = [&](const QString &message) {
 		DEBUG_LOG(("Socket %1 Error: ").arg(_debugId) + message);
 	};
+	_failReason = [&] {
+		switch (errorCode) {
+		case QAbstractSocket::ConnectionRefusedError: return u"refused"_q;
+		case QAbstractSocket::RemoteHostClosedError: return u"closed"_q;
+		case QAbstractSocket::HostNotFoundError: return u"dns"_q;
+		case QAbstractSocket::SocketTimeoutError: return u"timeout"_q;
+		case QAbstractSocket::NetworkError: return u"network"_q;
+		case QAbstractSocket::SslHandshakeFailedError: return u"tls"_q;
+		}
+		return u"error%1"_q.arg(errorCode);
+	}();
 	switch (errorCode) {
 	case QAbstractSocket::ConnectionRefusedError:
 		log(u"Socket connection refused - %1."_q.arg(errorText));

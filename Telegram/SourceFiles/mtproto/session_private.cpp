@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <ksandbox.h>
 #include <zlib.h>
+#include <QtCore/QTimer>
 
 namespace MTP {
 namespace details {
@@ -34,7 +35,13 @@ namespace {
 
 constexpr auto kIntSize = static_cast<int>(sizeof(mtpPrime));
 constexpr auto kWaitForBetterTimeout = crl::time(2000);
+constexpr auto kWaitForRegularTimeout = crl::time(300);
 constexpr auto kMinConnectedTimeout = crl::time(1000);
+constexpr auto kMinBypassConnectedTimeout = crl::time(5000);
+constexpr auto kTcpSilenceTimeout = crl::time(1000);
+constexpr auto kRouteSilenceTimeout = crl::time(3000);
+constexpr auto kEarlyBreakTimeout = crl::time(5000);
+constexpr auto kBypassPriority = 10;
 constexpr auto kMaxConnectedTimeout = crl::time(8000);
 constexpr auto kOutageRetryInterval = crl::time(4000);
 constexpr auto kCheckConnectionTimeout = crl::time(1000);
@@ -239,7 +246,8 @@ void SessionPrivate::appendTestConnection(
 		DcOptions::Variants::Protocol protocol,
 		const QString &ip,
 		int port,
-		const bytes::vector &protocolSecret) {
+		const bytes::vector &protocolSecret,
+		crl::time delay) {
 	const auto priority = (qthelp::is_ipv6(ip) ? (OptionPreferIPv6.value() ? 2 : 0) : 1)
 		+ (protocol == DcOptions::Variants::Tcp ? 1 : 0)
 		+ (protocolSecret.empty() ? 0 : 1);
@@ -253,11 +261,15 @@ void SessionPrivate::appendTestConnection(
 		priority,
 		ip,
 		port,
-		protocolSecret);
+		protocolSecret,
+		QString(),
+		delay);
 }
 
 void SessionPrivate::appendWebSocketTestConnection(
-		const WebSocketRoute &route) {
+		const WebSocketRoute &route,
+		int priority,
+		crl::time delay) {
 	auto connection = ConnectionPointer::New<TcpConnection>(
 		_instance,
 		thread(),
@@ -265,10 +277,12 @@ void SessionPrivate::appendWebSocketTestConnection(
 	static_cast<TcpConnection*>(connection.get())->setWebSocketRoute(route);
 	appendTestConnection(
 		std::move(connection),
-		0,
+		priority,
 		route.address,
 		route.port,
-		{});
+		{},
+		route.id,
+		delay);
 }
 
 void SessionPrivate::appendTestConnection(
@@ -276,10 +290,17 @@ void SessionPrivate::appendTestConnection(
 		int priority,
 		const QString &ip,
 		int port,
-		const bytes::vector &protocolSecret) {
+		const bytes::vector &protocolSecret,
+		const QString &routeId,
+		crl::time delay) {
 	QWriteLocker lock(&_stateMutex);
 
-	_testConnections.push_back({ std::move(connection), priority });
+	_testConnections.push_back({
+		.data = std::move(connection),
+		.priority = priority,
+		.routeId = routeId,
+		.startAt = crl::now() + delay,
+	});
 	const auto weak = _testConnections.back().data.get();
 	weak->setCheckForKeyCreation(_keyCreator && !_keyCreator->readyToBind());
 	connect(weak, &AbstractConnection::error, [=](int errorCode) {
@@ -310,9 +331,14 @@ void SessionPrivate::appendTestConnection(
 	});
 
 	const auto protocolDcId = getProtocolDcId();
-	InvokeQueued(_testConnections.back().data, [=] {
+	const auto start = [=] {
 		weak->connectToServer(ip, port, protocolSecret, protocolDcId);
-	});
+	};
+	if (delay > 0) {
+		QTimer::singleShot(int(delay), weak, start);
+	} else {
+		InvokeQueued(weak, start);
+	}
 }
 
 int16 SessionPrivate::getProtocolDcId() const {
@@ -1126,6 +1152,9 @@ void SessionPrivate::connectToServer(bool afterConfig) {
 	}
 
 	_attemptStartedAt = 0;
+	_bypassUsed = false;
+	_tcpFailed = false;
+	_failedRouteIds.clear();
 	destroyAllConnections();
 
 	if (realDcTypeChanged() && _keyCreator) {
@@ -1151,6 +1180,10 @@ void SessionPrivate::connectToServer(bool afterConfig) {
 	} else {
 		using Variants = DcOptions::Variants;
 		const auto special = (_currentDcType == DcType::Temporary);
+		const auto plan = (_options->proxy.type == ProxyData::Type::None
+			&& _currentDcType != DcType::Cdn)
+			? PrepareWebSocketPlan(getProtocolDcId(), _triedRouteIds)
+			: WebSocketPlan();
 		const auto variants = _instance->dcOptions().lookup(
 			bareDc,
 			_currentDcType,
@@ -1182,19 +1215,21 @@ void SessionPrivate::connectToServer(bool afterConfig) {
 						static_cast<Variants::Protocol>(protocol),
 						QString::fromStdString(endpoint.ip),
 						endpoint.port,
-						endpoint.secret);
+						endpoint.secret,
+						plan.tcpDelay);
 				}
 			}
 		}
-		if (_options->proxy.type == ProxyData::Type::None
-			&& _currentDcType != DcType::Cdn
-			&& (WebSocketBypassPreferred()
-				|| _retryTimeout > 1
-				|| _connectFailed)) {
-			for (const auto &route : WebSocketRoutes(getProtocolDcId())) {
-				appendWebSocketTestConnection(route);
-			}
+		const auto priority = (plan.tcp == TcpVerdict::Blocked)
+			? kBypassPriority
+			: 0;
+		for (const auto &entry : plan.entries) {
+			appendWebSocketTestConnection(
+				entry.route,
+				priority,
+				entry.delay);
 		}
+		_bypassUsed = !plan.entries.empty();
 	}
 	if (_testConnections.empty()) {
 		if (_instance->isKeysDestroyer()) {
@@ -1233,6 +1268,10 @@ void SessionPrivate::connectToServer(bool afterConfig) {
 	_pingSender.cancel();
 
 	accumulate_max(_waitForConnected, _instance->connectTimeoutHint(bareDc));
+	if (_bypassUsed) {
+		// Routes start one after another and need several round trips each.
+		accumulate_max(_waitForConnected, kMinBypassConnectedTimeout);
+	}
 	_attemptStartedAt = crl::now();
 	_waitForConnectedTimer.callOnce(_waitForConnected);
 }
@@ -1380,6 +1419,7 @@ void SessionPrivate::waitReceivedFailed() {
 			kMaxReceiveTimeout);
 	}
 	_allowFastCheckAt = crl::now() + kPingSendAfter;
+	reportStallToBypass();
 	doDisconnect();
 	if (_retryTimer.isActive()) {
 		return;
@@ -1397,10 +1437,13 @@ void SessionPrivate::waitReceivedFailed() {
 
 void SessionPrivate::waitConnectedFailed() {
 	DEBUG_LOG(("MTP Info: can't connect in %1ms").arg(_waitForConnected));
-	_connectFailed = true;
+	const auto silentSince = crl::now() - kRouteSilenceTimeout;
 	auto maxTimeout = kMaxConnectedTimeout;
 	for (const auto &connection : _testConnections) {
 		accumulate_max(maxTimeout, connection.data->fullConnectTimeout());
+		if (connection.startAt <= silentSince) {
+			rememberFailedRoute(connection.routeId);
+		}
 	}
 	if (_waitForConnected < maxTimeout) {
 		_waitForConnected = std::min(maxTimeout, 2 * _waitForConnected);
@@ -2627,7 +2670,12 @@ void SessionPrivate::onConnected(
 		DEBUG_LOG(("MTP Info: connection %1 succeed, waiting for %2.").arg(
 			i->data->tag(),
 			j->data->tag()));
-		_waitForBetterTimer.callOnce(kWaitForBetterTimeout);
+		// Whichever of bypass and regular connections is expected to be
+		// better, it already had a head start.
+		_waitForBetterTimer.callOnce(
+			(i->routeId.isEmpty() && j->routeId.isEmpty())
+			? kWaitForBetterTimeout
+			: kWaitForRegularTimeout);
 	} else {
 		DEBUG_LOG(("MTP Info: connection through IPv4 succeed."));
 		useTestConnection(*i, learned);
@@ -2636,6 +2684,7 @@ void SessionPrivate::onConnected(
 
 void SessionPrivate::onDisconnected(
 		not_null<AbstractConnection*> connection) {
+	checkEarlyBreak(connection);
 	removeTestConnection(connection);
 
 	if (_testConnections.empty()) {
@@ -2671,12 +2720,78 @@ void SessionPrivate::confirmBestConnection() {
 
 void SessionPrivate::removeTestConnection(
 		not_null<AbstractConnection*> connection) {
+	for (const auto &test : _testConnections) {
+		if (test.data.get() == connection) {
+			rememberFailedRoute(test.routeId);
+		}
+	}
 	_testConnections.erase(
 		ranges::remove(
 			_testConnections,
 			connection.get(),
 			[](const TestConnection &test) { return test.data.get(); }),
 		end(_testConnections));
+}
+
+void SessionPrivate::rememberFailedRoute(const QString &routeId) {
+	if (routeId.isEmpty()) {
+		_tcpFailed = true;
+	} else if (!ranges::contains(_failedRouteIds, routeId)) {
+		_failedRouteIds.push_back(routeId);
+		if (!ranges::contains(_triedRouteIds, routeId)) {
+			_triedRouteIds.push_back(routeId);
+		}
+	}
+}
+
+// Failures are reported only together with a success: when nothing works
+// there is most likely no connection at all.
+void SessionPrivate::reportConnectionToBypass(const TestConnection &used) {
+	const auto now = crl::now();
+	auto tcpSilent = base::take(_tcpFailed);
+	for (const auto &test : _testConnections) {
+		if (test.data->isConnected()) {
+			continue;
+		} else if (test.routeId.isEmpty()) {
+			if (test.startAt <= now - kTcpSilenceTimeout) {
+				tcpSilent = true;
+			}
+		} else if (test.startAt <= now - kRouteSilenceTimeout) {
+			rememberFailedRoute(test.routeId);
+		}
+	}
+	const auto failed = base::take(_failedRouteIds);
+	_triedRouteIds.clear();
+	if (_bypassUsed) {
+		WebSocketBypassWon(
+			getProtocolDcId(),
+			used.routeId,
+			tcpSilent,
+			failed);
+	}
+	_routeId = used.routeId;
+	_connectionUsedAt = now;
+	if (base::take(_stalled) && _stalledRouteId != _routeId) {
+		// Long timeouts were learned on another, bad connection.
+		_waitForReceived = kMinReceiveTimeout;
+	}
+}
+
+void SessionPrivate::reportStallToBypass() {
+	if (_bypassUsed && _connection) {
+		_stalled = true;
+		_stalledRouteId = _routeId;
+		WebSocketBypassStalled(getProtocolDcId(), _routeId);
+	}
+}
+
+// Connected fine, but was closed right after that: that is also a block.
+void SessionPrivate::checkEarlyBreak(
+		not_null<AbstractConnection*> connection) {
+	if (_connection.get() == connection
+		&& crl::now() - _connectionUsedAt < kEarlyBreakTimeout) {
+		reportStallToBypass();
+	}
 }
 
 void SessionPrivate::useTestConnection(
@@ -2687,12 +2802,11 @@ void SessionPrivate::useTestConnection(
 	_waitForConnected = learned
 		? learned
 		: _instance->connectTimeoutHint(BareDcId(_shiftedDcId));
+	reportConnectionToBypass(test);
 	QWriteLocker lock(&_stateMutex);
 	_connection = std::move(test.data);
 	lock.unlock();
 	_testConnections.clear();
-	SetWebSocketBypassPreferred(_connection->tag() == u"WebSocket"_q);
-	_connectFailed = false;
 
 	if (_keyId) {
 		authKeyChecked();
@@ -2915,6 +3029,9 @@ void SessionPrivate::onError(
 				instance->badConfigurationError(proxy);
 			});
 		}
+	}
+	if (errorCode == AbstractConnection::kErrorCodeOther) {
+		checkEarlyBreak(connection);
 	}
 	removeTestConnection(connection);
 

@@ -265,8 +265,8 @@ void TcpConnection::setWebSocketRoute(const WebSocketRoute &route) {
 	_webSocketRoute = route;
 }
 
-bool TcpConnection::webSocket() const {
-	return _webSocketRoute.has_value();
+QString TcpConnection::failReason() const {
+	return _socket ? _socket->failReason() : QString();
 }
 
 void TcpConnection::ensureAvailableInBuffer(int amount) {

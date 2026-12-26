@@ -54,6 +54,11 @@ public:
 		bytes::const_span prefix,
 		bytes::const_span buffer) = 0;
 
+	// A short word on why the connection failed, for the bypass check.
+	[[nodiscard]] QString failReason() const {
+		return _failReason;
+	}
+
 	virtual int32 debugState() = 0;
 	[[nodiscard]] virtual QString debugPostfix() const = 0;
 
@@ -61,6 +66,7 @@ protected:
 	void logError(int errorCode, const QString &errorText);
 
 	QString _debugId;
+	QString _failReason;
 	rpl::event_stream<> _connected;
 	rpl::event_stream<> _disconnected;
 	rpl::event_stream<> _readyRead;

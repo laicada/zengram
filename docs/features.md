@@ -46,6 +46,10 @@ on. Time spent in Zengram today is at the bottom of that section.
 - **Temporary join:** "Join for a time" or "Leave automatically" in the menu
   of a group or channel, "For a week" in the invite link window. Zengram
   leaves by itself when the time is up, or at its next start.
+- **Bypassing blocks:** when Telegram is blocked, Zengram looks for a way
+  around by itself and remembers what works in each network. "Check the
+  bypass" in Settings → Zengram → Network shows which Telegram servers are
+  available. How it works and how to add your own way: [bypass.md](bypass.md).
 - **ZEN look:** themes with a horizon line or waves behind the chat.
 - **Theme editor** for colors, messages, userpics, unread counters and
   background. In winter any theme has snow and colored garlands.

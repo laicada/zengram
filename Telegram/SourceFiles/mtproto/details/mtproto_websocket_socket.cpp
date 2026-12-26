@@ -9,8 +9,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/invoke_queued.h"
 #include "base/random.h"
+#include "mtproto/details/mtproto_domain_resolver.h"
 
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QPointer>
 #include <QtCore/QtEndian>
 
 namespace MTP::details {
@@ -25,6 +27,14 @@ constexpr auto kOpcodePong = uchar(0xA);
 
 constexpr auto kMaxFramePayload = quint64(16 * 1024 * 1024);
 constexpr auto kMaxUpgradeResponse = 16 * 1024;
+constexpr auto kMaxControlPayload = quint64(125);
+
+// Some networks drop a part of new connections without an answer, the next
+// try passes. The system itself would try again only after 1, 3, 7 seconds.
+constexpr auto kDialTimeout = crl::time(2500);
+constexpr auto kHandshakeTimeout = crl::time(6000);
+constexpr auto kMaxDials = 3;
+
 constexpr auto kAcceptGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 } // namespace
@@ -33,37 +43,105 @@ WebSocketSocket::WebSocketSocket(
 	not_null<QThread*> thread,
 	const WebSocketRoute &route)
 : AbstractSocket(thread)
-, _route(route) {
-	_socket.moveToThread(thread);
-	const auto wrap = [&](auto handler) {
-		return [=](auto &&...args) {
-			InvokeQueued(this, [=] { handler(args...); });
-		};
-	};
-	using Error = QAbstractSocket::SocketError;
-	connect(
-		&_socket,
-		&QSslSocket::encrypted,
-		wrap([=] { encrypted(); }));
-	connect(
-		&_socket,
-		&QSslSocket::disconnected,
-		wrap([=] { fail(); }));
-	connect(
-		&_socket,
-		&QSslSocket::readyRead,
-		wrap([=] { socketReadyRead(); }));
-	connect(
-		&_socket,
-		&QAbstractSocket::errorOccurred,
-		wrap([=](Error e) { handleError(e); }));
+, _route(route)
+, _timer(thread, [=] { timeout(); }) {
 }
 
 void WebSocketSocket::connectToHost(const QString &address, int port) {
 	Expects(_state == State::NotConnected);
 
+	_address = address;
+	_port = port;
+	_directUse = std::make_unique<DirectRouteUse>(_route);
+	dial();
+}
+
+void WebSocketSocket::dial() {
+	++_dials;
+	_raw.clear();
 	_state = State::Connecting;
-	_socket.connectToHostEncrypted(address, quint16(port), _route.host);
+
+	const auto generation = ++_generation;
+	_socket = std::make_unique<QSslSocket>();
+	const auto raw = _socket.get();
+	const auto wrap = [&](auto handler) {
+		return [=](auto &&...args) {
+			InvokeQueued(this, [=] {
+				if (_generation == generation) {
+					handler(args...);
+				}
+			});
+		};
+	};
+	using Error = QAbstractSocket::SocketError;
+	connect(
+		raw,
+		&QSslSocket::connected,
+		wrap([=] { tcpConnected(); }));
+	connect(
+		raw,
+		&QSslSocket::encrypted,
+		wrap([=] { ready(); }));
+	connect(
+		raw,
+		&QSslSocket::disconnected,
+		wrap([=] { socketDisconnected(); }));
+	connect(
+		raw,
+		&QSslSocket::readyRead,
+		wrap([=] { socketReadyRead(); }));
+	connect(
+		raw,
+		&QAbstractSocket::errorOccurred,
+		wrap([=](Error e) { handleError(e); }));
+
+	_timer.callOnce(kDialTimeout);
+	if (_route.tls) {
+		raw->connectToHostEncrypted(_address, quint16(_port), _route.host);
+	} else {
+		raw->connectToHost(_address, quint16(_port));
+	}
+}
+
+void WebSocketSocket::redialOrFail(const QString &reason) {
+	if (_dials < kMaxDials) {
+		_failReason = reason;
+		dial();
+	} else {
+		fail(reason);
+	}
+}
+
+void WebSocketSocket::tcpConnected() {
+	if (_state != State::Connecting) {
+		return;
+	}
+	_socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
+	_socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
+	_timer.callOnce(kHandshakeTimeout);
+	if (!_route.tls) {
+		ready();
+	}
+}
+
+void WebSocketSocket::timeout() {
+	if (_state == State::Connecting
+		&& _socket->state() != QAbstractSocket::ConnectedState) {
+		redialOrFail(u"silent"_q);
+	} else if (_state == State::Connecting) {
+		fail(u"tls-silent"_q);
+	} else if (_state == State::Upgrading) {
+		fail(u"http-silent"_q);
+	}
+}
+
+void WebSocketSocket::socketDisconnected() {
+	// Take what has arrived right before the connection was closed.
+	const auto guard = QPointer<QObject>(this);
+	socketReadyRead();
+	if (guard) {
+		fail(u"closed"_q);
+	}
 }
 
 bool WebSocketSocket::isGoodStartNonce(bytes::const_span nonce) {
@@ -130,7 +208,7 @@ QString WebSocketSocket::debugPostfix() const {
 	return u"_ws"_q;
 }
 
-void WebSocketSocket::encrypted() {
+void WebSocketSocket::ready() {
 	if (_state != State::Connecting) {
 		return;
 	}
@@ -144,24 +222,42 @@ void WebSocketSocket::sendUpgradeRequest() {
 	_key = QByteArray(
 		reinterpret_cast<const char*>(key.data()),
 		int(key.size())).toBase64();
+	const auto telegram = _route.host.endsWith(u".web.telegram.org"_q);
 	const auto request = u"GET "_q + _route.path + u" HTTP/1.1\r\n"_q
 		+ u"Host: "_q + _route.host + u"\r\n"_q
 		+ u"Upgrade: websocket\r\n"_q
 		+ u"Connection: Upgrade\r\n"_q
 		+ u"Sec-WebSocket-Key: "_q + QString::fromLatin1(_key) + u"\r\n"_q
 		+ u"Sec-WebSocket-Version: 13\r\n"_q
-		+ u"Sec-WebSocket-Protocol: binary\r\n"_q
+		+ (_route.worker
+			? QString()
+			: u"Sec-WebSocket-Protocol: binary\r\n"_q)
+		+ (telegram
+			? u"Origin: https://web.telegram.org\r\n"_q
+			: QString())
+		// Cloudflare doesn't like requests without it.
+		+ u"User-Agent: "_q + QString::fromLatin1(DnsUserAgent()) + u"\r\n"_q
 		+ u"\r\n"_q;
-	_socket.write(request.toLatin1());
+	_socket->write(request.toLatin1());
 }
 
 bool WebSocketSocket::readUpgradeResponse() {
 	const auto end = _raw.indexOf("\r\n\r\n");
 	if (end < 0) {
-		return (_raw.size() < kMaxUpgradeResponse);
+		if (_raw.size() < kMaxUpgradeResponse) {
+			return true;
+		}
+		fail(u"http-bad"_q);
+		return false;
 	}
 	const auto lines = _raw.left(end).split('\n');
-	if (lines.isEmpty() || !lines.front().contains(" 101")) {
+	const auto status = lines.front().split(' ').value(1).toInt();
+	if (status >= 500) {
+		// Usual for Cloudflare, one of the next tries passes.
+		redialOrFail(u"http%1"_q.arg(status));
+		return false;
+	} else if (status != 101) {
+		fail(u"http%1"_q.arg(status));
 		return false;
 	}
 	const auto expected = QCryptographicHash::hash(
@@ -177,10 +273,13 @@ bool WebSocketSocket::readUpgradeResponse() {
 		}
 	}
 	if (!accepted) {
+		fail(u"http-bad"_q);
 		return false;
 	}
 	_raw.remove(0, end + 4);
 	_state = State::Connected;
+	_failReason = QString();
+	_timer.cancel();
 	_connected.fire({});
 	return true;
 }
@@ -189,81 +288,110 @@ void WebSocketSocket::socketReadyRead() {
 	if (_state != State::Upgrading && _state != State::Connected) {
 		return;
 	}
-	_raw.append(_socket.readAll());
+	_raw.append(_socket->readAll());
 	if (_state == State::Upgrading) {
-		if (!readUpgradeResponse()) {
-			fail();
-			return;
-		} else if (_state != State::Connected) {
+		if (!readUpgradeResponse() || _state != State::Connected) {
 			return;
 		}
 	}
-	if (!readFrames()) {
-		fail();
-	} else if (hasBytesAvailable()) {
+	const auto good = readFrames();
+	const auto guard = QPointer<QObject>(this);
+	if (hasBytesAvailable()) {
 		_readyRead.fire({});
+	}
+	if (guard && !good) {
+		fail(u"closed"_q);
 	}
 }
 
+// Payload is given away as it arrives: on a slow connection a big frame
+// takes a long time and the session must see that the data is coming.
 bool WebSocketSocket::readFrames() {
-	const auto data = reinterpret_cast<const uchar*>(_raw.constData());
-	const auto size = quint64(_raw.size());
-	auto offset = quint64(0);
-	while (size - offset >= 2) {
-		const auto opcode = uchar(data[offset] & 0x0F);
-		const auto masked = ((data[offset + 1] & 0x80) != 0);
-		auto length = quint64(data[offset + 1] & 0x7F);
-		auto header = quint64(2);
-		if (length == 126) {
-			if (size - offset < 4) {
+	auto offset = 0;
+	auto good = true;
+	while (good) {
+		if (_framePart == FramePart::Header) {
+			if (!readFrameHeader(offset)) {
 				break;
 			}
-			length = qFromBigEndian<quint16>(data + offset + 2);
-			header = 4;
-		} else if (length == 127) {
-			if (size - offset < 10) {
+			_framePart = FramePart::Payload;
+			const auto control = (_frameOpcode & 0x08) != 0;
+			if (_frameLeft > (control ? kMaxControlPayload : kMaxFramePayload)) {
+				good = false;
 				break;
 			}
-			length = qFromBigEndian<quint64>(data + offset + 2);
-			header = 10;
 		}
-		if (length > kMaxFramePayload) {
-			return false;
-		} else if (masked) {
-			header += 4;
-		}
-		if (size - offset < header + length) {
-			break;
-		}
-		auto payload = _raw.mid(int(offset + header), int(length));
-		if (masked) {
-			const auto mask = data + offset + header - 4;
-			for (auto i = 0; i != int(length); ++i) {
-				payload[i] = char(payload[i] ^ char(mask[i % 4]));
+		const auto count = int(std::min(
+			_frameLeft,
+			quint64(_raw.size() - offset)));
+		if (count > 0) {
+			auto part = _raw.mid(offset, count);
+			if (_frameMasked) {
+				for (auto &byte : part) {
+					byte = char(uchar(byte) ^ _frameMask[_frameMaskIndex]);
+					_frameMaskIndex = (_frameMaskIndex + 1) % 4;
+				}
 			}
+			((_frameOpcode & 0x08) ? _controlPayload : _incoming).append(part);
+			offset += count;
+			_frameLeft -= count;
 		}
-		offset += header + length;
-
-		switch (opcode) {
-		case kOpcodeContinuation:
-		case kOpcodeBinary:
-		case kOpcodeText:
-			_incoming.append(payload);
+		if (_frameLeft > 0) {
 			break;
-		case kOpcodePing:
-			writeFrame(
-				kOpcodePong,
-				{},
-				bytes::make_span(payload));
-			break;
-		case kOpcodePong:
-			break;
-		default:
-			return false;
 		}
+		_framePart = FramePart::Header;
+		good = finishFrame();
 	}
-	_raw.remove(0, int(offset));
+	_raw.remove(0, offset);
+	return good;
+}
+
+bool WebSocketSocket::readFrameHeader(int &offset) {
+	const auto data = reinterpret_cast<const uchar*>(_raw.constData())
+		+ offset;
+	const auto size = _raw.size() - offset;
+	if (size < 2) {
+		return false;
+	}
+	const auto shortLength = (data[1] & 0x7F);
+	const auto masked = ((data[1] & 0x80) != 0);
+	const auto lengthBytes = (shortLength == 126)
+		? 2
+		: (shortLength == 127)
+		? 8
+		: 0;
+	const auto header = 2 + lengthBytes + (masked ? 4 : 0);
+	if (size < header) {
+		return false;
+	}
+	_frameOpcode = uchar(data[0] & 0x0F);
+	_frameLeft = (shortLength == 126)
+		? quint64(qFromBigEndian<quint16>(data + 2))
+		: (shortLength == 127)
+		? qFromBigEndian<quint64>(data + 2)
+		: quint64(shortLength);
+	_frameMasked = masked;
+	_frameMaskIndex = 0;
+	if (masked) {
+		std::copy_n(data + 2 + lengthBytes, 4, _frameMask.begin());
+	}
+	offset += header;
 	return true;
+}
+
+bool WebSocketSocket::finishFrame() {
+	const auto control = base::take(_controlPayload);
+	switch (_frameOpcode) {
+	case kOpcodeContinuation:
+	case kOpcodeBinary:
+	case kOpcodeText:
+	case kOpcodePong:
+		return true;
+	case kOpcodePing:
+		writeFrame(kOpcodePong, {}, bytes::make_span(control));
+		return true;
+	}
+	return false;
 }
 
 void WebSocketSocket::writeFrame(
@@ -295,24 +423,34 @@ void WebSocketSocket::writeFrame(
 			frame.append(char(gsl::to_integer<uchar>(byte)) ^ mask[index++ % 4]);
 		}
 	}
-	_socket.write(frame);
+	_socket->write(frame);
 }
 
 void WebSocketSocket::handleError(int errorCode) {
 	if (_state == State::Closed) {
 		return;
+	} else if (_state == State::Connected
+		&& errorCode == QAbstractSocket::RemoteHostClosedError) {
+		const auto guard = QPointer<QObject>(this);
+		socketReadyRead();
+		if (!guard || _state == State::Closed) {
+			return;
+		}
 	}
-	logError(errorCode, _socket.errorString());
+	logError(errorCode, _socket->errorString());
+	_timer.cancel();
 	_state = State::Closed;
 	_error.fire({});
 }
 
-void WebSocketSocket::fail() {
+void WebSocketSocket::fail(const QString &reason) {
 	if (_state == State::Closed) {
 		return;
 	}
+	_failReason = reason;
+	_timer.cancel();
 	_state = State::Closed;
-	_socket.abort();
+	_socket->abort();
 	_disconnected.fire({});
 }
 

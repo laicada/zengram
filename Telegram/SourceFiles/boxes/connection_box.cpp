@@ -55,6 +55,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "ui/vertical_list.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_bypass_check.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat_helpers.h"
@@ -1357,14 +1359,18 @@ void ProxiesBox::setupWebSocketBypass(not_null<Ui::VerticalLayout*> inner) {
 	const auto bypass = inner->add(
 		object_ptr<Ui::Checkbox>(
 			inner,
-			tr::lng_connection_websocket_bypass(tr::now),
+			Zengram::Tr(
+				"Bypass blocking automatically",
+				"Обходить блокировку автоматически"),
 			MTP::WebSocketBypassEnabled()),
 		st::proxyTryIPv6Padding);
 	const auto domains = inner->add(
 		object_ptr<Ui::InputField>(
 			inner,
 			st::connectionUserInputField,
-			tr::lng_connection_websocket_domains_ph(),
+			rpl::single(Zengram::Tr(
+				"Your own domain or Worker (optional)",
+				"Свой домен или Worker (необязательно)")),
 			MTP::WebSocketBypassDomains()),
 		st::proxyEditInputPadding);
 	domains->setInputMethodHints(Qt::ImhUrlCharactersOnly
@@ -1373,9 +1379,25 @@ void ProxiesBox::setupWebSocketBypass(not_null<Ui::VerticalLayout*> inner) {
 	inner->add(
 		object_ptr<Ui::FlatLabel>(
 			inner,
-			tr::lng_connection_websocket_about(tr::now),
+			Zengram::Tr(
+				"When Telegram is blocked, Zengram looks for a way around by "
+				"itself and remembers what works in each network. It is not "
+				"used together with a proxy. Calls can't go this way.",
+				"Если Telegram заблокирован, Zengram сам ищет путь в обход и "
+				"запоминает, что работает в каждой сети. Вместе с прокси "
+				"не используется. Звонки так не проходят."),
 			st::boxDividerLabel),
 		st::proxyAboutPadding);
+	const auto check = inner->add(
+		object_ptr<Ui::LinkButton>(
+			inner,
+			Zengram::Tr("Check the bypass", "Проверить обход")),
+		st::proxyAboutPadding);
+	check->setClickedCallback([=] {
+		getDelegate()->show(Box(
+			Zengram::BypassCheckBox,
+			_controller->account()));
+	});
 
 	bypass->checkedChanges(
 	) | rpl::on_next([=](bool checked) {

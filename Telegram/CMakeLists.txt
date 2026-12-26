@@ -1973,6 +1973,8 @@ PRIVATE
     mtproto/web_proxy/web_proxy_webview.h
     mtproto/websocket_bypass.cpp
     mtproto/websocket_bypass.h
+    mtproto/websocket_bypass_memory.cpp
+    mtproto/websocket_bypass_memory.h
     overview/overview_checkbox.cpp
     overview/overview_checkbox.h
     overview/overview_layout.cpp
@@ -2964,6 +2966,8 @@ PRIVATE
     window/themes/window_themes_generate_name.h
     zengram/zengram_account.cpp
     zengram/zengram_account.h
+    zengram/zengram_bypass_check.cpp
+    zengram/zengram_bypass_check.h
     zengram/zengram_cleanup.cpp
     zengram/zengram_cleanup.h
     zengram/zengram_closed_runes.cpp

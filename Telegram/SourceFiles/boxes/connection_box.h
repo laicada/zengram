@@ -104,6 +104,10 @@ public:
 
 	rpl::producer<ItemView> views() const;
 
+	[[nodiscard]] not_null<Main::Account*> account() const {
+		return _account;
+	}
+
 	rpl::producer<bool> listShareableChanges() const;
 
 	~ProxiesBoxController();

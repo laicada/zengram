@@ -25,7 +25,7 @@ public:
 
 	ConnectionPointer clone(const ProxyData &proxy) override;
 	void setWebSocketRoute(const WebSocketRoute &route);
-	[[nodiscard]] bool webSocket() const;
+	[[nodiscard]] QString failReason() const;
 
 	crl::time pingTime() const override;
 	crl::time fullConnectTimeout() const override;

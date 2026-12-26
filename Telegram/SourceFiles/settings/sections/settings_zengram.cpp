@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_bypass_check.h"
 #include "zengram/zengram_cleanup.h"
 #include "zengram/zengram_closed_runes.h"
 #include "zengram/zengram_hidden_chats.h"
@@ -826,10 +827,23 @@ void BuildNetworkCategory(SectionBuilder &builder) {
 		},
 		.keywords = { u"proxy"_q, u"websocket"_q, u"bypass"_q },
 	});
+	builder.addButton({
+		.id = u"zengram/bypass_check"_q,
+		.title = rpl::single(Tr("Check the bypass", "Проверить обход")),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box(
+				::Zengram::BypassCheckBox,
+				&controller->session().account()));
+		},
+		.keywords = { u"bypass"_q, u"check"_q, u"connection"_q },
+	});
 	AddDivider(
 		builder,
-		"If Telegram is blocked, turn on WebSocket there.",
-		"Если Telegram заблокирован, включите там WebSocket.");
+		"If Telegram works badly, run the check and send the copied result "
+		"to the developer.",
+		"Если Telegram работает плохо, запустите проверку и пришлите "
+		"скопированный результат разработчику.");
 }
 
 // --- Closed ---

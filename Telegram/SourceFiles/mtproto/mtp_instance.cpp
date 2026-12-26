@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "mtproto/details/mtproto_dcenter.h"
 #include "mtproto/special_config_request.h"
+#include "mtproto/websocket_bypass.h"
 #include "mtproto/session.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dc_options.h"
@@ -347,6 +348,7 @@ Instance::Private::Private(
 
 	_networkReachability->availableChanges(
 	) | rpl::on_next([=](bool available) {
+		WebSocketBypassNetworkChanged();
 		restart();
 	}, _lifetime);
 

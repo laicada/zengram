@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "mtproto/details/mtproto_abstract_socket.h"
 #include "mtproto/websocket_bypass.h"
+#include "base/timer.h"
 
 #include <QtNetwork/QSslSocket>
 
@@ -40,22 +41,49 @@ private:
 		Closed,
 	};
 
-	void encrypted();
+	enum class FramePart {
+		Header,
+		Payload,
+	};
+
+	void dial();
+	void redialOrFail(const QString &reason);
+	void tcpConnected();
+	void ready();
+	void timeout();
+	void socketDisconnected();
 	void socketReadyRead();
 	void sendUpgradeRequest();
 	[[nodiscard]] bool readUpgradeResponse();
 	[[nodiscard]] bool readFrames();
+	[[nodiscard]] bool readFrameHeader(int &offset);
+	[[nodiscard]] bool finishFrame();
 	void writeFrame(uchar opcode, bytes::const_span a, bytes::const_span b);
 	void handleError(int errorCode);
-	void fail();
+	void fail(const QString &reason);
 
 	const WebSocketRoute _route;
-	QSslSocket _socket;
+	std::unique_ptr<QSslSocket> _socket;
+	std::unique_ptr<DirectRouteUse> _directUse;
+	base::Timer _timer;
+	int _generation = 0;
+	int _dials = 0;
+	QString _address;
+	int _port = 0;
+
 	QByteArray _key;
 	QByteArray _raw;
 	QByteArray _incoming;
 	int _incomingOffset = 0;
 	State _state = State::NotConnected;
+
+	FramePart _framePart = FramePart::Header;
+	uchar _frameOpcode = 0;
+	bool _frameMasked = false;
+	std::array<uchar, 4> _frameMask = {};
+	quint64 _frameLeft = 0;
+	int _frameMaskIndex = 0;
+	QByteArray _controlPayload;
 
 };
 

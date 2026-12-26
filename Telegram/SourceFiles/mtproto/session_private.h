@@ -57,6 +57,8 @@ private:
 	struct TestConnection {
 		ConnectionPointer data;
 		int priority = 0;
+		QString routeId; // Empty for regular connections.
+		crl::time startAt = 0;
 	};
 	struct SentContainer {
 		crl::time sent = 0;
@@ -157,14 +159,24 @@ private:
 		DcOptions::Variants::Protocol protocol,
 		const QString &ip,
 		int port,
-		const bytes::vector &protocolSecret);
-	void appendWebSocketTestConnection(const WebSocketRoute &route);
+		const bytes::vector &protocolSecret,
+		crl::time delay = 0);
+	void appendWebSocketTestConnection(
+		const WebSocketRoute &route,
+		int priority,
+		crl::time delay);
 	void appendTestConnection(
 		ConnectionPointer connection,
 		int priority,
 		const QString &ip,
 		int port,
-		const bytes::vector &protocolSecret);
+		const bytes::vector &protocolSecret,
+		const QString &routeId,
+		crl::time delay);
+	void rememberFailedRoute(const QString &routeId);
+	void reportConnectionToBypass(const TestConnection &used);
+	void reportStallToBypass();
+	void checkEarlyBreak(not_null<AbstractConnection*> connection);
 
 	// if badTime received - search for ids in sessionData->haveSent and sessionData->wereAcked and sync time/salt, return true if found
 	bool requestsFixTimeSalt(const QVector<MTPlong> &ids, const OuterInfo &info);
@@ -231,7 +243,14 @@ private:
 	crl::time _waitForReceived = 0;
 	crl::time _allowFastCheckAt = 0;
 	crl::time _waitForConnected = 0;
-	bool _connectFailed = false;
+	bool _bypassUsed = false; // Bypass routes take part in this attempt.
+	QString _routeId; // Of the current connection.
+	QString _stalledRouteId;
+	bool _stalled = false;
+	bool _tcpFailed = false;
+	crl::time _connectionUsedAt = 0;
+	std::vector<QString> _failedRouteIds; // In this attempt.
+	std::vector<QString> _triedRouteIds; // Since the last success.
 	crl::time _firstSentAt = -1;
 
 	mtpPingId _pingId = 0;

@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_document.h"
 #include "data/data_session.h"
 #include "main/main_session.h"
+#include "mtproto/websocket_bypass.h"
 #include "mtproto/facade.h"
 #include "mtproto/mtproto_auth_key.h"
 #include "mtproto/mtproto_response.h"
@@ -619,7 +620,11 @@ mtpRequestId DownloadMtprotoTask::sendRequest(
 	}, [&](const StorageFileLocation &location) {
 		const auto reference = location.fileReference();
 		return api().request(MTPupload_GetFile(
-			MTP_flags(MTPupload_GetFile::Flag::f_cdn_supported),
+			// There is no way around a block to the CDN data centers,
+			// without this flag the file comes from the regular one.
+			MTP_flags(MTP::WebSocketBypassNeeded()
+				? MTPupload_GetFile::Flag()
+				: MTPupload_GetFile::Flag::f_cdn_supported),
 			location.tl(api().session().userId()),
 			MTP_long(offset),
 			MTP_int(limit)
