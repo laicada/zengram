@@ -307,24 +307,6 @@ void BuildMetadata(SectionBuilder &builder) {
 		"Убирает место, камеру и дату из JPEG и PNG.");
 }
 
-void BuildRunes(SectionBuilder &builder) {
-	AddTitle(
-		builder,
-		"runes_title",
-		Tr("Runes", "Руны"),
-		{ u"runes"_q, u"cipher"_q, u"encrypt"_q, u"secret"_q });
-	AddToggle(
-		builder,
-		"runes",
-		Option::Runes,
-		Tr("Lock by the message field", "Замочек у поля ввода"),
-		{ u"runes"_q, u"cipher"_q, u"encrypt"_q, u"lock"_q });
-	AddDivider(
-		builder,
-		"With the lock closed, others see runes and Zengram shows the text. Right-click the lock to set a secret word.",
-		"Замок закрыт: в других приложениях видны руны, в Zengram текст. Секретное слово: правой кнопкой по замку.");
-}
-
 void BuildSpy(SectionBuilder &builder) {
 	AddTitle(
 		builder,
@@ -353,7 +335,6 @@ void BuildPrivacyCategory(SectionBuilder &builder) {
 	BuildGhost(builder);
 	BuildStreamer(builder);
 	BuildMetadata(builder);
-	BuildRunes(builder);
 	BuildSpy(builder);
 }
 
@@ -796,6 +777,27 @@ void BuildNetworkCategory(SectionBuilder &builder) {
 		"Если Telegram заблокирован, включите там WebSocket.");
 }
 
+// --- Extras ---
+
+void BuildExtrasCategory(SectionBuilder &builder) {
+	AddTitle(
+		builder,
+		"runes_title",
+		Tr("Runes", "Руны"),
+		{ u"runes"_q, u"cipher"_q, u"encrypt"_q, u"secret"_q },
+		true);
+	AddToggle(
+		builder,
+		"runes",
+		Option::Runes,
+		Tr("Send messages in runes", "Отправлять сообщения рунами"),
+		{ u"runes"_q, u"cipher"_q, u"encrypt"_q, u"lock"_q });
+	AddDivider(
+		builder,
+		"Adds a lock by the message field. With the lock closed, others see runes and Zengram shows the text. Right-click the lock to set a secret word. When this is off there is no lock, but runes from others are still readable.",
+		"Добавляет замочек у поля ввода. Замок закрыт: в других приложениях видны руны, в Zengram текст. Секретное слово: правой кнопкой по замку. Если выключить, замочка не будет, но чужие руны всё равно читаются.");
+}
+
 // --- Sections ---
 
 #define ZENGRAM_CATEGORY(Name, Method, Icon, En, Ru) \
@@ -889,6 +891,12 @@ ZENGRAM_CATEGORY(
 	menuIconNetwork,
 	"Network",
 	"Сеть")
+ZENGRAM_CATEGORY(
+	ExtrasCategory,
+	BuildExtrasCategory,
+	menuIconExperimental,
+	"Extras",
+	"Интересное")
 
 #undef ZENGRAM_CATEGORY
 
@@ -933,6 +941,11 @@ void BuildZengramSectionContent(SectionBuilder &builder) {
 		"Аккаунты и данные",
 		st::menuIconStorage);
 	add(NetworkCategory::Id(), "Network", "Сеть", st::menuIconNetwork);
+	add(
+		ExtrasCategory::Id(),
+		"Extras",
+		"Интересное",
+		st::menuIconExperimental);
 	builder.addSkip();
 	builder.addDividerText(rpl::single(Tr(
 		"Zengram settings are common to all accounts.",

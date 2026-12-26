@@ -14,7 +14,8 @@ on. Time spent in Zengram today is at the bottom of that section.
   Right-click the lock to set a secret word for the chat, then only those who
   entered the same word can read it. Without a secret word the runes are a
   disguise, not protection: the code of Zengram is open. Photos, files and
-  voice messages themselves are not hidden.
+  voice messages themselves are not hidden. Turned on in Settings → Zengram →
+  Extras; while it is off there is no lock, but runes from others are readable.
 - **Remind me:** in the message menu; the message goes to Saved Messages as a
   scheduled message, so Telegram reminds you on every device.
 - **Hide a person in groups:** "Hide messages from …" in the message menu
