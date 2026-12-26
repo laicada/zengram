@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_cleanup.h"
+#include "zengram/zengram_closed_runes.h"
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_temporary_join.h"
 #include "zengram/zengram_settings.h"
@@ -831,9 +832,98 @@ void BuildNetworkCategory(SectionBuilder &builder) {
 		"Если Telegram заблокирован, включите там WebSocket.");
 }
 
+// --- Closed ---
+
+[[nodiscard]] QString ClosedTitle() {
+	return u"ᚴᛞᚩᚹᛉ ᚣᚤᛔᛂᚦᚷ ᛅᚣᛜᛀ"_q;
+}
+
+// A button without its own text, the runes are painted above it.
+void AddClosedText(
+		Ui::SettingsButton *button,
+		const style::SettingsButton &st,
+		const QString &text,
+		bool locked = false) {
+	if (!button) {
+		return;
+	}
+	const auto cover = locked
+		? Ui::CreateChild<Ui::RpWidget>(button)
+		: nullptr;
+	const auto mouse = cover ? cover : (Ui::RpWidget*)button;
+	const auto runes = ::Zengram::MakeClosedRunes(
+		button,
+		text,
+		st.style.font,
+		st.textFg,
+		mouse->events() | rpl::filter([](not_null<QEvent*> e) {
+			return (e->type() == QEvent::Enter)
+				|| (e->type() == QEvent::MouseButtonPress);
+		}) | rpl::to_empty).release();
+	runes->show();
+	runes->move(st.padding.left(), st.padding.top());
+	button->widthValue() | rpl::on_next([=, &st](int width) {
+		runes->resizeToWidth(
+			std::max(width - st.padding.left() - st.padding.right(), 1));
+	}, runes->lifetime());
+	button->setAccessibleName(text);
+	if (cover) {
+		// Takes all the clicks, so the toggle doesn't move.
+		cover->setAttribute(Qt::WA_NoMousePropagation);
+		cover->show();
+		cover->raise();
+		button->sizeValue() | rpl::on_next([=](QSize size) {
+			cover->resize(size);
+		}, cover->lifetime());
+	}
+}
+
+// The section is there, but nobody can open it yet. Rows have no ids to
+// keep them out of the settings search.
+void BuildClosedCategory(SectionBuilder &builder) {
+	builder.addSkip(st::settingsPrivacySkip);
+	builder.add([](const WidgetContext &ctx) {
+		const auto &st = st::defaultSubsectionTitle;
+		return SectionBuilder::WidgetToAdd{
+			.widget = ::Zengram::MakeClosedRunes(
+				ctx.container,
+				u"ᚥᚻᚺᚤᚯ"_q,
+				st.style.font,
+				st.textFg),
+			.margin = st::defaultSubsectionTitlePadding,
+		};
+	});
+	const auto &st = st::settingsButtonNoIconLocked;
+	const auto toggle = builder.addButton({
+		.title = rpl::single(QString()),
+		.st = &st,
+		.toggled = rpl::single(false),
+	});
+	if (toggle) {
+		toggle->setToggleLocked(true);
+		toggle->setFocusPolicy(Qt::NoFocus);
+	}
+	AddClosedText(toggle, st, u"ᚥᛃᚻᚣᛔᛄ ᚮᛈᛈᛅᛞᚣ ᛄᛅᚹᚣ"_q, true);
+	builder.addSkip();
+	builder.add([](const WidgetContext &ctx) {
+		const auto &st = st::defaultDividerLabel;
+		return SectionBuilder::WidgetToAdd{
+			.widget = object_ptr<Ui::DividerLabel>(
+				ctx.container,
+				::Zengram::MakeClosedRunes(
+					ctx.container,
+					u"ᚲᚺᚩᛂᚧᛄᚳ ᛃᛔᛋ ᚫᚦᛅᛄᛈᚬ ᚷᚦᛃᛍᚤᛄᚣᛇ ᚭᚿᛋᛂᚻ ᛑᚴᚽᛅ ᛝᚽᚷᚳᚯᛒᚫ ᛌᛑᚯᚥᛄᚳ ᛁᚿᛘ ᚵᛎᚼᚲᛆᚤᚧᛀ ᚺᚪᛐᚵᚩ"_q,
+					st.label.style.font,
+					st.label.textFg),
+				st::defaultBoxDividerLabelPadding,
+				st.bar),
+		};
+	});
+}
+
 // --- Sections ---
 
-#define ZENGRAM_CATEGORY(Name, Method, Icon, En, Ru) \
+#define ZENGRAM_SECTION(Name, Method, Icon, Title, TitleValue) \
 class Name : public Section<Name> { \
 public: \
 	Name( \
@@ -843,7 +933,7 @@ public: \
 		setupContent(); \
 	} \
 	[[nodiscard]] rpl::producer<QString> title() override { \
-		return rpl::single(Tr(En, Ru)); \
+		return TitleValue; \
 	} \
 private: \
 	void setupContent(); \
@@ -853,7 +943,7 @@ const auto k##Name##Meta = BuildHelper({ \
 	.parentId = ZengramSettings::Id(), \
 	.title = &tr::lng_settings_section_zengram, \
 	.icon = &st::Icon, \
-	.customTitle = [] { return Tr(En, Ru); }, \
+	.customTitle = [] { return Title; }, \
 }, [](SectionBuilder &builder) { \
 	Method(builder); \
 }); \
@@ -862,6 +952,9 @@ void Name::setupContent() { \
 	build(content, k##Name##Meta.build); \
 	Ui::ResizeFitChild(this, content); \
 }
+
+#define ZENGRAM_CATEGORY(Name, Method, Icon, En, Ru) \
+	ZENGRAM_SECTION(Name, Method, Icon, Tr(En, Ru), rpl::single(Tr(En, Ru)))
 
 class ZengramSettings : public Section<ZengramSettings> {
 public:
@@ -925,7 +1018,15 @@ ZENGRAM_CATEGORY(
 	"Network",
 	"Сеть")
 
+ZENGRAM_SECTION(
+	ClosedCategory,
+	BuildClosedCategory,
+	menuIconExperimental,
+	ClosedTitle(),
+	::Zengram::ClosedRunesValue(ClosedTitle()))
+
 #undef ZENGRAM_CATEGORY
+#undef ZENGRAM_SECTION
 
 void BuildZengramSectionContent(SectionBuilder &builder) {
 	builder.addSkip(st::settingsPrivacySkip);
@@ -968,6 +1069,11 @@ void BuildZengramSectionContent(SectionBuilder &builder) {
 		"Аккаунты и данные",
 		st::menuIconStorage);
 	add(NetworkCategory::Id(), "Network", "Сеть", st::menuIconNetwork);
+	AddClosedText(builder.addSectionButton({
+		.title = rpl::single(QString()),
+		.targetSection = ClosedCategory::Id(),
+		.icon = { &st::menuIconExperimental },
+	}), st::settingsButton, ClosedTitle());
 	builder.addSkip();
 	builder.addDividerText(rpl::single(Tr(
 		"Zengram settings are common to all accounts.",

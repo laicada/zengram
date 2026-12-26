@@ -2966,6 +2966,8 @@ PRIVATE
     zengram/zengram_account.h
     zengram/zengram_cleanup.cpp
     zengram/zengram_cleanup.h
+    zengram/zengram_closed_runes.cpp
+    zengram/zengram_closed_runes.h
     zengram/zengram_details.cpp
     zengram/zengram_details.h
     zengram/zengram_garland.cpp
