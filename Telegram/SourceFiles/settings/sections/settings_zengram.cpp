@@ -777,9 +777,9 @@ void BuildNetworkCategory(SectionBuilder &builder) {
 		"Если Telegram заблокирован, включите там WebSocket.");
 }
 
-// --- Extras ---
+// --- Experimental ---
 
-void BuildExtrasCategory(SectionBuilder &builder) {
+void BuildExperimentalCategory(SectionBuilder &builder) {
 	AddTitle(
 		builder,
 		"runes_title",
@@ -892,11 +892,11 @@ ZENGRAM_CATEGORY(
 	"Network",
 	"Сеть")
 ZENGRAM_CATEGORY(
-	ExtrasCategory,
-	BuildExtrasCategory,
+	ExperimentalCategory,
+	BuildExperimentalCategory,
 	menuIconExperimental,
-	"Extras",
-	"Интересное")
+	"Experimental",
+	"Экспериментальное")
 
 #undef ZENGRAM_CATEGORY
 
@@ -942,9 +942,9 @@ void BuildZengramSectionContent(SectionBuilder &builder) {
 		st::menuIconStorage);
 	add(NetworkCategory::Id(), "Network", "Сеть", st::menuIconNetwork);
 	add(
-		ExtrasCategory::Id(),
-		"Extras",
-		"Интересное",
+		ExperimentalCategory::Id(),
+		"Experimental",
+		"Экспериментальное",
 		st::menuIconExperimental);
 	builder.addSkip();
 	builder.addDividerText(rpl::single(Tr(
