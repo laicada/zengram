@@ -779,7 +779,37 @@ void BuildNetworkCategory(SectionBuilder &builder) {
 
 // --- Experimental ---
 
+[[nodiscard]] QString ExperimentalTitle() {
+	return ::Zengram::Enabled(Option::Experimental)
+		? Tr("Experimental", "Экспериментальное")
+		: u"ᚴᛞᚩᚹᛉ ᚣᚤᛔᛂᚦᚷ ᛅᚣᛜᛀ"_q;
+}
+
+// The section is there, but nobody can tell what is inside. The runes mean
+// nothing, and rows have no ids to keep them out of the settings search.
+void BuildClosedExperimental(SectionBuilder &builder) {
+	builder.addSkip(st::settingsPrivacySkip);
+	builder.addSubsectionTitle(rpl::single(u"ᚥᚻᚺᚤᚯ"_q));
+	const auto toggle = builder.addButton({
+		.title = rpl::single(u"ᚥᛃᚻᚣᛔᛄ ᚮᛈᛈᛅᛞᚣ ᛄᛅᚹᚣ"_q),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = rpl::single(false),
+	});
+	if (toggle) {
+		toggle->setToggleLocked(true);
+		toggle->setAttribute(Qt::WA_TransparentForMouseEvents);
+		toggle->setFocusPolicy(Qt::NoFocus);
+	}
+	builder.addSkip();
+	builder.addDividerText(rpl::single(
+		u"ᚲᚺᚩᛂᚧᛄᚳ ᛃᛔᛋ ᚫᚦᛅᛄᛈᚬ ᚷᚦᛃᛍᚤᛄᚣᛇ ᚭᚿᛋᛂᚻ ᛑᚴᚽᛅ ᛝᚽᚷᚳᚯᛒᚫ ᛌᛑᚯᚥᛄᚳ ᛁᚿᛘ ᚵᛎᚼᚲᛆᚤᚧᛀ ᚺᚪᛐᚵᚩ"_q));
+}
+
 void BuildExperimentalCategory(SectionBuilder &builder) {
+	if (!::Zengram::Enabled(Option::Experimental)) {
+		BuildClosedExperimental(builder);
+		return;
+	}
 	AddTitle(
 		builder,
 		"runes_title",
@@ -800,7 +830,7 @@ void BuildExperimentalCategory(SectionBuilder &builder) {
 
 // --- Sections ---
 
-#define ZENGRAM_CATEGORY(Name, Method, Icon, En, Ru) \
+#define ZENGRAM_SECTION(Name, Method, Icon, Title) \
 class Name : public Section<Name> { \
 public: \
 	Name( \
@@ -810,7 +840,7 @@ public: \
 		setupContent(); \
 	} \
 	[[nodiscard]] rpl::producer<QString> title() override { \
-		return rpl::single(Tr(En, Ru)); \
+		return rpl::single(Title); \
 	} \
 private: \
 	void setupContent(); \
@@ -820,7 +850,7 @@ const auto k##Name##Meta = BuildHelper({ \
 	.parentId = ZengramSettings::Id(), \
 	.title = &tr::lng_settings_section_zengram, \
 	.icon = &st::Icon, \
-	.customTitle = [] { return Tr(En, Ru); }, \
+	.customTitle = [] { return Title; }, \
 }, [](SectionBuilder &builder) { \
 	Method(builder); \
 }); \
@@ -829,6 +859,9 @@ void Name::setupContent() { \
 	build(content, k##Name##Meta.build); \
 	Ui::ResizeFitChild(this, content); \
 }
+
+#define ZENGRAM_CATEGORY(Name, Method, Icon, En, Ru) \
+	ZENGRAM_SECTION(Name, Method, Icon, Tr(En, Ru))
 
 class ZengramSettings : public Section<ZengramSettings> {
 public:
@@ -891,14 +924,14 @@ ZENGRAM_CATEGORY(
 	menuIconNetwork,
 	"Network",
 	"Сеть")
-ZENGRAM_CATEGORY(
+ZENGRAM_SECTION(
 	ExperimentalCategory,
 	BuildExperimentalCategory,
 	menuIconExperimental,
-	"Experimental",
-	"Экспериментальное")
+	ExperimentalTitle())
 
 #undef ZENGRAM_CATEGORY
+#undef ZENGRAM_SECTION
 
 void BuildZengramSectionContent(SectionBuilder &builder) {
 	builder.addSkip(st::settingsPrivacySkip);
@@ -941,11 +974,11 @@ void BuildZengramSectionContent(SectionBuilder &builder) {
 		"Аккаунты и данные",
 		st::menuIconStorage);
 	add(NetworkCategory::Id(), "Network", "Сеть", st::menuIconNetwork);
-	add(
-		ExperimentalCategory::Id(),
-		"Experimental",
-		"Экспериментальное",
-		st::menuIconExperimental);
+	builder.addSectionButton({
+		.title = rpl::single(ExperimentalTitle()),
+		.targetSection = ExperimentalCategory::Id(),
+		.icon = { &st::menuIconExperimental },
+	});
 	builder.addSkip();
 	builder.addDividerText(rpl::single(Tr(
 		"Zengram settings are common to all accounts.",

@@ -48,6 +48,7 @@ enum class Option {
 	ClearFileNames,   // Chat and date in names of saved files.
 	ShowRegistration, // Approximate registration date in profiles.
 	Runes,            // A lock by the message field: send in runes.
+	Experimental,     // Settings > Experimental is readable, not in runes.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 

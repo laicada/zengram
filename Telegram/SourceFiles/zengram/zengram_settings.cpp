@@ -76,6 +76,7 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::ClearFileNames, "clear_file_names", false },
 	OptionInfo{ Option::ShowRegistration, "show_registration", false },
 	OptionInfo{ Option::Runes, "runes", false },
+	OptionInfo{ Option::Experimental, "experimental", false },
 	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 
