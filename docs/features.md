@@ -39,6 +39,10 @@ on. Time spent in Zengram today is at the bottom of that section.
 - **Send images without compression** by default.
 - **Hide chats:** "Hide from list" in a chat's menu; a personal chat comes back
   with a new message, a group with a mention or a reply to you.
+- **Cleanup:** Settings → Zengram → Chats and folders. Shows chats with no
+  messages for a chosen time, channels you haven't read for a chosen time and
+  downloaded files by chat; removes the chosen ones at once. Pinned chats and
+  those you manage are never shown.
 - **ZEN look:** themes with a horizon line or waves behind the chat.
 - **Theme editor** for colors, messages, userpics, unread counters and
   background. In winter any theme has snow and colored garlands.

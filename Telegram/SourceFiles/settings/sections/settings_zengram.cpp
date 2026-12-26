@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_cleanup.h"
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_updater.h"
@@ -575,6 +576,32 @@ void BuildChatsCategory(SectionBuilder &builder) {
 		builder,
 		"Hide a chat with a right click. Private chats return with a new message, groups with a mention or a reply to you.",
 		"Скрыть чат: правой кнопкой по нему. Личный вернётся с новым сообщением, группа с упоминанием или ответом вам.");
+
+	AddTitle(
+		builder,
+		"cleanup_title",
+		Tr("Cleanup", "Уборка"),
+		{ u"cleanup"_q, u"delete"_q });
+	builder.addButton({
+		.id = u"zengram/cleanup"_q,
+		.title = rpl::single(Tr("Clean up chats", "Убрать лишнее")),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			::Zengram::ShowCleanupBox(controller);
+		},
+		.keywords = {
+			u"cleanup"_q,
+			u"delete"_q,
+			u"leave"_q,
+			u"dead"_q,
+			u"unread"_q,
+			u"space"_q,
+		},
+	});
+	AddDivider(
+		builder,
+		"Chats that went silent, channels you don't read and downloaded files. You choose what to delete.",
+		"Затихшие чаты, каналы, которые вы не читаете, и скачанные файлы. Что удалить, выбираете вы.");
 }
 
 // --- Channels and media ---

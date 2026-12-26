@@ -2964,6 +2964,8 @@ PRIVATE
     window/themes/window_themes_generate_name.h
     zengram/zengram_account.cpp
     zengram/zengram_account.h
+    zengram/zengram_cleanup.cpp
+    zengram/zengram_cleanup.h
     zengram/zengram_details.cpp
     zengram/zengram_details.h
     zengram/zengram_garland.cpp
