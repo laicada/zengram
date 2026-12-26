@@ -46,7 +46,10 @@ const auto kDirectId = u"direct"_q;
 const auto kDirectMediaId = u"direct-media"_q;
 
 // Proxied through Cloudflare, see docs/bypass.md.
-const auto kBuiltInDomain = u"zentrix.lol"_q;
+const auto kBuiltInDomains = std::array{
+	u"zentrix.lol"_q,
+	u"old-resonance-4f6a.laicadax.workers.dev"_q,
+};
 
 base::options::toggle OptionWebSocketBypass({
 	.id = kOptionWebSocketBypass,
@@ -274,8 +277,10 @@ std::vector<WebSocketRoute> WebSocketRoutes(int protocolDcId) {
 		});
 	}
 	auto domains = ParseWebSocketBypassDomains(WebSocketBypassDomains());
-	if (!domains.contains(kBuiltInDomain)) {
-		domains.push_back(kBuiltInDomain);
+	for (const auto &domain : kBuiltInDomains) {
+		if (!domains.contains(domain)) {
+			domains.push_back(domain);
+		}
 	}
 	for (const auto &domain : domains) {
 		if (IsWorker(domain)) {

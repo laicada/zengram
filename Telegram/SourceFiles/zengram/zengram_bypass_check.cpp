@@ -289,6 +289,8 @@ Report Checker::report() const {
 			? Tr("directly", "напрямую")
 			: (id.startsWith(u"direct"_q) || id == u"relay"_q)
 			? Tr("through Telegram Web", "через Telegram Web")
+			: id.startsWith(u"worker:"_q)
+			? Tr("through a Worker", "через Worker")
 			: Tr("through %1", "через %1").arg(id.section(':', 1)))
 			+ Tr(", %1 ms", ", %1 мс").arg(best->ping));
 	}
