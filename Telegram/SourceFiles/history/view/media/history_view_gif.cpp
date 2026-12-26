@@ -713,6 +713,12 @@ void Gif::draw(QPainter &p, const PaintContext &context) const {
 	const auto drawStreamed = streamed
 		&& (shouldBePlaying || !_videoCover)
 		&& (activeRoundPlaying || !_seeking);
+	if (!_seekLastFrame.isNull()
+		&& !drawStreamed
+		&& !_seeking
+		&& !isRoundSeekable()) {
+		_seekLastFrame = QImage();
+	}
 	if (drawStreamed && !skipDrawingContent && !fullHiddenBySpoiler) {
 		if (!_seekLastFrame.isNull()) {
 			_seekLastFrame = QImage();
@@ -755,7 +761,10 @@ void Gif::draw(QPainter &p, const PaintContext &context) const {
 
 			const auto frame = streamed->frameWithInfo(request);
 			p.drawImage(rthumb, frame.image);
-			if (_seeking) {
+			if (_seeking
+				|| (activeRoundPlaying
+					&& ::Media::Player::instance()->isSeeking(
+						AudioMsgId::Type::Voice))) {
 				_seekLastFrame = frame.image;
 			}
 			if (!paused) {
@@ -1640,7 +1649,7 @@ void Gif::clickHandlerPressedChanged(
 			}
 			const auto rthumb = roundThumbRect();
 			if (roundSeekShown()
-				&& _roundSeek->grabPoint(rthumb, _seekStatePoint)) {
+				&& roundSeekPressPoint(rthumb, _seekStatePoint)) {
 				startRoundSeeking();
 				updateRoundSeeking(rthumb, _seekStatePoint);
 			}
@@ -2478,12 +2487,25 @@ bool Gif::roundSeekShown() const {
 		return true;
 	}
 	const auto streamed = activeRoundStreamed();
-	return streamed && streamed->paused();
+	if (streamed && streamed->paused()) {
+		return true;
+	}
+	// The last frame is kept while the player restarts after a seek.
+	return (streamed || !_seekLastFrame.isNull())
+		&& ClickHandler::showAsActive(_seekl);
+}
+
+bool Gif::roundSeekPressPoint(QRect rthumb, QPoint point) const {
+	// While playing a click near the edge should still pause the video.
+	const auto streamed = activeRoundStreamed();
+	return (streamed && streamed->paused())
+		? _roundSeek->grabPoint(rthumb, point)
+		: _roundSeek->ringPoint(rthumb, point);
 }
 
 bool Gif::isRoundSeekable() const {
 	// Player goes not-ready while a seek is applied.
-	if (!activeRoundStreamed() && !_seeking) {
+	if (!activeRoundStreamed() && !_seeking && _seekLastFrame.isNull()) {
 		return false;
 	}
 	const auto state = ::Media::Player::instance()->getState(

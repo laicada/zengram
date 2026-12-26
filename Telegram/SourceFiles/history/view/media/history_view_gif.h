@@ -180,6 +180,7 @@ private:
 	::Media::View::PlaybackProgress *videoPlayback() const;
 	[[nodiscard]] bool isRoundSeekable() const;
 	[[nodiscard]] bool roundSeekShown() const;
+	[[nodiscard]] bool roundSeekPressPoint(QRect rthumb, QPoint point) const;
 	[[nodiscard]] QRect roundThumbRect() const;
 	void captureRoundSeekFrame() const;
 	void startRoundSeeking();

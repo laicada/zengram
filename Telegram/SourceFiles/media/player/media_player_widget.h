@@ -102,6 +102,7 @@ private:
 	void destroyPrevNextButtons();
 
 	bool hasPlaybackSpeedControl() const;
+	[[nodiscard]] bool canSeek() const;
 	void updateVolumeToggleIcon();
 
 	void checkForTypeChange();
@@ -122,6 +123,7 @@ private:
 	const not_null<Ui::RpWidget*> _orderMenuParent;
 
 	crl::time _seekPositionMs = -1;
+	AudioMsgId _seekId;
 	crl::time _lastDurationMs = 0;
 	QString _time;
 

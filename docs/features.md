@@ -42,6 +42,8 @@ on. Time spent in Zengram today is at the bottom of that section.
 - **ZEN look:** themes with a horizon line or waves behind the chat.
 - **Theme editor** for colors, messages, userpics, unread counters and
   background. In winter any theme has snow and colored garlands.
+- **Video messages:** hover a playing round video to get the seek ring, or use
+  the line under the player bar on top; it works for voice messages too.
 - **Confirmations** before calls, stickers and voice messages.
 - **Clean links:** tracking parameters are removed when links are copied or
   sent.

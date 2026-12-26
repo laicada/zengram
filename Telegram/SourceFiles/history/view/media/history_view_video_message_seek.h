@@ -38,6 +38,7 @@ public:
 		bool inTTLViewer);
 
 	[[nodiscard]] bool grabPoint(QRect rthumb, QPoint point) const;
+	[[nodiscard]] bool ringPoint(QRect rthumb, QPoint point) const;
 
 	void unloadHeavyPart();
 
