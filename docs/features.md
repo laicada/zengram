@@ -39,6 +39,9 @@ on. Time spent in Zengram today is at the bottom of that section.
 - **Send images without compression** by default.
 - **Hide chats:** "Hide from list" in a chat's menu; a personal chat comes back
   with a new message, a group with a mention or a reply to you.
+- **Temporary join:** "Join for a time" or "Leave automatically" in the menu
+  of a group or channel, "For a week" in the invite link window. Zengram
+  leaves by itself when the time is up, or at its next start.
 - **ZEN look:** themes with a horizon line or waves behind the chat.
 - **Theme editor** for colors, messages, userpics, unread counters and
   background. In winter any theme has snow and colored garlands.
