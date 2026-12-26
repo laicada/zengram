@@ -307,6 +307,24 @@ void BuildMetadata(SectionBuilder &builder) {
 		"Убирает место, камеру и дату из JPEG и PNG.");
 }
 
+void BuildRunes(SectionBuilder &builder) {
+	AddTitle(
+		builder,
+		"runes_title",
+		Tr("Runes", "Руны"),
+		{ u"runes"_q, u"cipher"_q, u"encrypt"_q, u"secret"_q });
+	AddToggle(
+		builder,
+		"runes",
+		Option::Runes,
+		Tr("Lock by the message field", "Замочек у поля ввода"),
+		{ u"runes"_q, u"cipher"_q, u"encrypt"_q, u"lock"_q });
+	AddDivider(
+		builder,
+		"With the lock closed, others see runes and Zengram shows the text. Right-click the lock to set a secret word.",
+		"Замок закрыт: в других приложениях видны руны, в Zengram текст. Секретное слово: правой кнопкой по замку.");
+}
+
 void BuildSpy(SectionBuilder &builder) {
 	AddTitle(
 		builder,
@@ -335,6 +353,7 @@ void BuildPrivacyCategory(SectionBuilder &builder) {
 	BuildGhost(builder);
 	BuildStreamer(builder);
 	BuildMetadata(builder);
+	BuildRunes(builder);
 	BuildSpy(builder);
 }
 

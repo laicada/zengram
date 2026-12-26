@@ -2980,6 +2980,10 @@ PRIVATE
     zengram/zengram_palette.h
     zengram/zengram_peers.cpp
     zengram/zengram_peers.h
+    zengram/zengram_runes.cpp
+    zengram/zengram_runes.h
+    zengram/zengram_runes_codec.cpp
+    zengram/zengram_runes_codec.h
     zengram/zengram_screenshot.cpp
     zengram/zengram_screenshot.h
     zengram/zengram_ghost.cpp

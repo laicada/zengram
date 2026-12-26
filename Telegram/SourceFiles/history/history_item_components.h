@@ -456,6 +456,15 @@ struct HistoryMessageTranslation
 	bool used = false;
 };
 
+// Zengram: a message written in runes, see zengram/zengram_runes.h.
+struct HistoryMessageRunes
+: RuntimeComponent<HistoryMessageRunes, HistoryItem> {
+	TextWithEntities text; // Readable, empty when locked.
+	Ui::Animations::Simple reveal;
+	bool locked = false; // The secret word is not known.
+	bool revealed = false;
+};
+
 struct HistoryMessageReplyMarkup
 : RuntimeComponent<HistoryMessageReplyMarkup, HistoryItem> {
 	using Button = HistoryMessageMarkupButton;

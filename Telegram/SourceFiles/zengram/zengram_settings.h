@@ -47,6 +47,7 @@ enum class Option {
 	ExactCounts,      // 12,483 instead of 12.4K.
 	ClearFileNames,   // Chat and date in names of saved files.
 	ShowRegistration, // Approximate registration date in profiles.
+	Runes,            // A lock by the message field: send in runes.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 

@@ -132,6 +132,17 @@ QString Text(
 	).toObject().value(key).toString();
 }
 
+std::vector<QString> Texts(
+		not_null<Main::Session*> session,
+		const QString &map) {
+	auto result = std::vector<QString>();
+	const auto object = Data(session).object.value(map).toObject();
+	for (const auto &value : object) {
+		result.push_back(value.toString());
+	}
+	return result;
+}
+
 void SetText(
 		not_null<Main::Session*> session,
 		const QString &map,

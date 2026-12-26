@@ -394,7 +394,7 @@ System::SkipState System::computeSkipState(
 	}
 	if (messageType
 		&& !item->out()
-		&& Zengram::FindKeyword(item->originalText().text)) {
+		&& Zengram::FindKeyword(item->readableText().text)) {
 		// Zengram: keywords notify even in muted chats.
 		return withSilent(SkipState::DontSkip);
 	}

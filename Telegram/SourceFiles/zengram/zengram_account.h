@@ -35,6 +35,9 @@ void SetPeerInList(
 	not_null<Main::Session*> session,
 	const QString &map,
 	const QString &key);
+[[nodiscard]] std::vector<QString> Texts( // Values of all keys.
+	not_null<Main::Session*> session,
+	const QString &map);
 void SetText(
 	not_null<Main::Session*> session,
 	const QString &map,

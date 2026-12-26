@@ -414,8 +414,8 @@ QString PrepareMentionTag(not_null<UserData*> user) {
 
 TextWithTags PrepareEditText(not_null<HistoryItem*> item) {
 	auto original = item->history()->session().supportMode()
-		? StripSupportHashtag(item->originalText())
-		: item->originalText();
+		? StripSupportHashtag(item->readableText())
+		: item->readableText();
 	original = DropDisallowedCustomEmoji(
 		item->history()->peer,
 		std::move(original));
