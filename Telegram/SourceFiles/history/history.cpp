@@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_hidden_chats.h"
+#include "zengram/zengram_strangers.h"
 
 #include "styles/style_dialogs.h"
 
@@ -3505,7 +3506,7 @@ bool History::shouldBeInChatList() const {
 	} else if (const auto broadcast = peer->asChannel()
 		; broadcast && broadcast->inNews()) {
 		return false;
-	} else if (Zengram::IsHiddenChat(peer)) {
+	} else if (Zengram::IsOffTheList(peer)) {
 		return false;
 	} else if (isPinnedDialog(FilterId())) {
 		return true;
@@ -3619,6 +3620,7 @@ void History::applyDialog(
 		peer->setMessagesTTL(ttl->v);
 	}
 	Zengram::CheckHiddenChat(this);
+	Zengram::CheckStranger(this);
 	owner().histories().dialogEntryApplied(this);
 }
 

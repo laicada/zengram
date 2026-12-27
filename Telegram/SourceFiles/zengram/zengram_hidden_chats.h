@@ -28,7 +28,8 @@ namespace Zengram {
 // and channels return with a mention, a reply or an own message.
 [[nodiscard]] bool IsHiddenChat(not_null<const PeerData*> peer);
 
-// Hidden chats that are already loaded and match all the search words.
+// Hidden chats and chats of strangers that are already loaded and match all
+// the search words.
 [[nodiscard]] std::vector<not_null<History*>> FindHiddenChats(
 	not_null<Main::Session*> session,
 	const QStringList &words);

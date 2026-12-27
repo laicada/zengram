@@ -1061,6 +1061,7 @@ PRIVATE
     dialogs/suggestions/suggestion_low_credits_subs.cpp
     dialogs/suggestions/suggestion_premium_grace.cpp
     dialogs/suggestions/suggestion_premium_offer.cpp
+    dialogs/suggestions/suggestion_strangers.cpp
     dialogs/suggestions/suggestion_unreviewed_auth.cpp
     dialogs/suggestions/suggestion_userpic_setup.cpp
     dialogs/dialogs_widget.cpp
@@ -3028,6 +3029,12 @@ PRIVATE
     zengram/zengram_send.h
     zengram/zengram_settings.cpp
     zengram/zengram_settings.h
+    zengram/zengram_stranger_signs.cpp
+    zengram/zengram_stranger_signs.h
+    zengram/zengram_strangers.cpp
+    zengram/zengram_strangers.h
+    zengram/zengram_strangers_box.cpp
+    zengram/zengram_strangers_box.h
     zengram/zengram_temporary_join.cpp
     zengram/zengram_temporary_join.h
     zengram/zengram_theme_editor.cpp

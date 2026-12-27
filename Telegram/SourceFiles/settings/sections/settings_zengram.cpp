@@ -26,6 +26,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_bypass_check.h"
 #include "zengram/zengram_cleanup.h"
 #include "zengram/zengram_hidden_chats.h"
+#include "zengram/zengram_strangers.h"
+#include "zengram/zengram_strangers_box.h"
 #include "zengram/zengram_temporary_join.h"
 #include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_settings.h"
@@ -646,6 +648,38 @@ void BuildChatsCategory(SectionBuilder &builder) {
 		"Скрывает, кто вошёл, вышел или закрепил сообщение. Чтобы видеть время у имени, укажите город в меню чата (⋮).");
 
 	const auto controller = builder.controller();
+	AddTitle(
+		builder,
+		"lightning_rod_title",
+		Tr("Lightning rod", "Громоотвод"),
+		{ u"stranger"_q, u"spam"_q });
+	AddToggle(
+		builder,
+		"lightning_rod",
+		Option::LightningRod,
+		Tr("Keep strangers apart", "Отводить незнакомцев"),
+		{ u"stranger"_q, u"spam"_q, u"unknown"_q, u"block"_q });
+	builder.addButton({
+		.id = u"zengram/strangers"_q,
+		.title = rpl::single(Tr("Who is waiting", "Кто ждёт")),
+		.st = &st::settingsButtonNoIcon,
+		.label = (controller
+			? ::Zengram::StrangersCountValue(
+				&controller->session()
+			) | rpl::map([](int count) {
+				return count ? QString::number(count) : Tr("None", "Нет");
+			})
+			: rpl::producer<QString>()),
+		.onClick = [=] {
+			::Zengram::ShowStrangersBox(controller);
+		},
+		.keywords = { u"stranger"_q, u"spam"_q },
+	});
+	AddDivider(
+		builder,
+		"New chats from people you don't know wait apart, without sound and notifications. Contacts, bots, login codes and everyone you have written to stay in the list.",
+		"Новые чаты от незнакомых людей ждут отдельно, без звука и уведомлений. Контакты, боты, коды для входа и все, кому вы писали, остаются в списке.");
+
 	AddTitle(
 		builder,
 		"hidden_chats_title",

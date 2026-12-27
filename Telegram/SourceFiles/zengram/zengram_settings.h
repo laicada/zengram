@@ -60,6 +60,7 @@ enum class Option {
 	RainEvent,        // The rain in all the chats while the event goes (on).
 	VoiceNoPauses,    // Play voice messages without pauses.
 	VoiceLiftQuiet,   // Play quiet voice messages louder.
+	LightningRod,     // Keep chats of strangers apart, without a sound.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 

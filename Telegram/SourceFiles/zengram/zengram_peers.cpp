@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_screenshot.h"
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_hidden_chats.h"
+#include "zengram/zengram_strangers.h"
 #include "zengram/zengram_temporary_join.h"
 #include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_rain_theme.h"
@@ -201,6 +202,7 @@ void RefreshLocalPins(not_null<Main::Session*> session);
 void StartSession(not_null<Main::Session*> session) {
 	StartApp();
 	StartHiddenChats(session);
+	StartStrangers(session);
 	StartTemporaryJoins(session);
 	StartReadDelay(session);
 	StartRuneTheme(session);

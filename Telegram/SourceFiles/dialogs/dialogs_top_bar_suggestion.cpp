@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_columns.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_strangers.h"
 
 #include "styles/style_basic.h"
 #include "styles/style_window.h"
@@ -251,7 +252,8 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 			session->promoSuggestions().value(),
 			session->api().authorizations().unreviewedChanges(),
 			Data::AmPremiumValue(session) | rpl::skip(1) | rpl::to_empty,
-			session->giftAuctions().hasActiveChanges() | rpl::to_empty
+			session->giftAuctions().hasActiveChanges() | rpl::to_empty,
+			Zengram::StrangersChanges(session)
 		) | rpl::on_next([=] {
 			processCurrentSuggestion(processCurrentSuggestion);
 		}, lifetime);

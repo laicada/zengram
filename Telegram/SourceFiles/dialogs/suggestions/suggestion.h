@@ -49,7 +49,8 @@ enum class Priority : int {
 	PremiumGrace     = 6,
 	CustomPromo      = 7,
 	GiftAuctions     = 8,
-	UnreviewedAuth   = 9,
+	Strangers        = 9, // Zengram.
+	UnreviewedAuth   = 10,
 };
 
 struct Spec {
@@ -68,6 +69,7 @@ struct Spec {
 [[nodiscard]] Spec MakeLowCreditsSubsSpec();
 [[nodiscard]] Spec MakePremiumGraceSpec();
 [[nodiscard]] Spec MakePremiumOfferSpec();
+[[nodiscard]] Spec MakeStrangersSpec();
 [[nodiscard]] Spec MakeUnreviewedAuthSpec();
 [[nodiscard]] Spec MakeUserpicSetupSpec();
 

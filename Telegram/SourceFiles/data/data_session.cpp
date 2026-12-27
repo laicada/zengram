@@ -97,6 +97,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_transfer_messages.h"
 #include "window/notifications_manager.h"
 #include "zengram/zengram_hidden_chats.h"
+#include "zengram/zengram_strangers.h"
 #include "zengram/zengram_history.h"
 
 #include <QtCore/QMimeData>
@@ -5897,7 +5898,7 @@ void Session::removeChatListEntry(Dialogs::Key key) {
 
 	// Zengram: a hidden chat stays pinned and returns to its place.
 	const auto keepPinned = key.history()
-		&& Zengram::IsHiddenChat(key.history()->peer);
+		&& Zengram::IsOffTheList(key.history()->peer);
 	for (const auto &filter : _chatsFilters->list()) {
 		const auto id = filter.id();
 		if (id && !keepPinned && entry->isPinnedDialog(id)) {
