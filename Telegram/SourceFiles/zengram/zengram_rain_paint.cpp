@@ -112,7 +112,7 @@ float64 StrengthAt(const Weather &weather, float64 seconds) {
 
 std::vector<Edge> EdgesOf(
 		const std::vector<QRectF> &bubbles,
-		float64 near) {
+		float64 closer) {
 	auto result = std::vector<Edge>();
 	result.reserve(bubbles.size());
 	for (auto i = 0; i != int(bubbles.size()); ++i) {
@@ -122,7 +122,7 @@ std::vector<Edge> EdgesOf(
 			.right = bubble.right(),
 			.top = bubble.top(),
 		};
-		if (i > 0 && bubble.top() - bubbles[i - 1].bottom() < near) {
+		if (i > 0 && bubble.top() - bubbles[i - 1].bottom() < closer) {
 			edge.coveredLeft = bubbles[i - 1].left();
 			edge.coveredRight = bubbles[i - 1].right();
 		}
@@ -158,7 +158,7 @@ void Field::resize(QSizeF size, float64 unit) {
 
 void Field::restart(Drop &drop) {
 	const auto margin = kMargin * _unit;
-	drop.near = Random();
+	drop.depth = Random();
 	drop.breaks = (Random() < kBreakShare);
 	drop.tip = QPointF(
 		Random(-margin, _size.width() + margin),
@@ -218,7 +218,7 @@ void Field::strike() {
 }
 
 void Field::addDrop() {
-	auto drop = Drop{ .near = 0.92, .breaks = true };
+	auto drop = Drop{ .depth = 0.92, .breaks = true };
 	const auto margin = std::min(40. * _unit, _size.width() / 4.);
 	drop.tip = QPointF(
 		Random(margin, _size.width() - margin),
@@ -263,7 +263,7 @@ bool Field::breakDrop(
 				&& x < edge.coveredRight)) {
 			continue;
 		}
-		const auto count = (drop.near > 0.7) ? 3 : 2;
+		const auto count = (drop.depth > 0.7) ? 3 : 2;
 		for (auto i = 0; i != count; ++i) {
 			if (int(_splashes.size()) >= kMaxSplashes) {
 				break;
@@ -273,7 +273,7 @@ bool Field::breakDrop(
 				.speed = QPointF(
 					Random(-34., 34.) - _slant * 30.,
 					-Random(26., 58.)) * _unit,
-				.opacity = 0.45 + drop.near * 0.5,
+				.opacity = 0.45 + drop.depth * 0.5,
 				.lives = Random(0.22, 0.38),
 			});
 		}
@@ -336,7 +336,7 @@ void Field::advance(const Frame &frame, float64 seconds) {
 		const auto shown = single
 			? 1.
 			: std::clamp((strength - drop.order) * 50., 0., 1.);
-		const auto path = (105. + drop.near * 250.) * fast * seconds;
+		const auto path = (105. + drop.depth * 250.) * fast * seconds;
 		const auto wasY = drop.tip.y();
 		drop.tip += QPointF(-_slant * path, path);
 		if (!single) {
@@ -346,7 +346,7 @@ void Field::advance(const Frame &frame, float64 seconds) {
 				drop.tip.rx() -= span;
 			}
 		}
-		const auto length = (9. + drop.near * drop.near * 30.)
+		const auto length = (9. + drop.depth * drop.depth * 30.)
 			* _weather.length
 			* (0.75 + 0.4 * _strength)
 			* _unit;
@@ -354,13 +354,13 @@ void Field::advance(const Frame &frame, float64 seconds) {
 			return false;
 		} else if (shown > 0.3
 			&& drop.breaks
-			&& drop.near > kBreakNear
+			&& drop.depth > kBreakNear
 			&& breakDrop(drop, wasY, frame.edges)) {
 			return false;
 		} else if (shown > 0.) {
 			const auto opacity = single
 				? 0.55
-				: (0.065 + std::pow(drop.near, 1.6) * 0.33) * shown;
+				: (0.065 + std::pow(drop.depth, 1.6) * 0.33) * shown;
 			const auto tail = QPointF(_slant * length, -length);
 			const auto middle = drop.tip + tail / 2.;
 			add(opacity * 0.45, drop.tip + tail, middle);

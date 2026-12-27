@@ -40,7 +40,7 @@ struct Edge {
 };
 [[nodiscard]] std::vector<Edge> EdgesOf(
 	const std::vector<QRectF> &bubbles, // From the top to the bottom.
-	float64 near);
+	float64 closer);
 
 struct Frame {
 	QSizeF size;
@@ -73,7 +73,7 @@ public:
 private:
 	struct Drop {
 		float64 order = 0.; // Falls while it is less than the strength.
-		float64 near = 0.;
+		float64 depth = 0.;
 		QPointF tip;
 		bool breaks = false;
 	};
