@@ -331,6 +331,16 @@ Report Checker::report() const {
 		proxy.isEnabled() ? u"on"_q : u"off"_q,
 		QString::number(_mainDcId),
 		parts.join(u" | "_q));
+	const auto history = WebSocketBypassHistory(_mainDcId);
+	if (!history.isEmpty()) {
+		result.line += u" | used: "_q + history;
+	}
+	if (Enabled(Option::UndoSend)) {
+		result.line += u" | undo send on"_q;
+	}
+	if (Enabled(Option::GhostSchedule)) {
+		result.line += u" | ghost schedule on"_q;
+	}
 	return result;
 }
 

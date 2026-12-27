@@ -25,6 +25,15 @@ constexpr auto kLossesToBlock = 2;
 constexpr auto kFailsToRest = 2;
 constexpr auto kFirstRest = int64_t(60);
 constexpr auto kMaxRest = int64_t(30 * 60);
+constexpr auto kFirstDistrust = int64_t(10 * 60);
+constexpr auto kMaxDistrust = int64_t(2 * 60 * 60);
+constexpr auto kStallsLive = int64_t(30 * 60); // After the distrust.
+constexpr auto kStallsToDistrust = 2;
+constexpr auto kSlowLives = int64_t(60 * 60);
+constexpr auto kPingLives = int64_t(6 * 60 * 60);
+constexpr auto kSlowPing = 600;
+constexpr auto kPingStep = 150;
+constexpr auto kMaxPing = 60 * 1000;
 
 [[nodiscard]] QString RouteKey(const QString &id, int dcId) {
 	return id + '/' + QString::number(dcId);
@@ -36,9 +45,18 @@ constexpr auto kMaxRest = int64_t(30 * 60);
 }
 
 // All connections freeze when the network disappears, each in its own time.
-// Only a freeze after a new successful connection is a new one.
-[[nodiscard]] bool SameStall(int64_t stalledAt, int64_t wonAt, int64_t now) {
-	return Fresh(stalledAt, kStallWindow, now) && (wonAt < stalledAt);
+// Only a freeze of a connection made after the last one is a new one.
+[[nodiscard]] bool SameStall(int64_t stalledAt, int64_t usedAt, int64_t now) {
+	return Fresh(stalledAt, kStallWindow, now) && (usedAt < stalledAt);
+}
+
+// A single freeze may be a sleep or a lost network, not the route itself.
+[[nodiscard]] int64_t DistrustFor(int stalls) {
+	return (stalls < kStallsToDistrust)
+		? 0
+		: std::min(
+			kFirstDistrust << std::min(stalls - kStallsToDistrust, 4),
+			kMaxDistrust);
 }
 
 [[nodiscard]] QJsonValue Time(int64_t value) {
@@ -152,9 +170,9 @@ void BypassMemory::tcpLost(int dcId, int64_t now) {
 	}
 }
 
-void BypassMemory::tcpStalled(int dcId, int64_t now) {
+void BypassMemory::tcpStalled(int dcId, int64_t now, int64_t usedAt) {
 	auto &tcp = _networks[_key].tcp[dcId];
-	if (SameStall(tcp.stalledAt, tcp.wonAt, now)) {
+	if (SameStall(tcp.stalledAt, usedAt, now)) {
 		return;
 	} else if (!Fresh(tcp.stalledAt, kStallWindow, now)) {
 		tcp.stalls = 0;
@@ -168,30 +186,112 @@ void BypassMemory::tcpStalled(int dcId, int64_t now) {
 	}
 }
 
-int BypassMemory::routeRank(
+const BypassMemory::Route *BypassMemory::route(
+		const QString &id,
+		int dcId) const {
+	const auto network = current();
+	if (!network) {
+		return nullptr;
+	}
+	const auto i = network->routes.find(RouteKey(id, dcId));
+	return (i != network->routes.end()) ? &i->second : nullptr;
+}
+
+RouteState BypassMemory::routeState(
 		const QString &id,
 		int dcId,
 		int64_t now) const {
-	const auto network = current();
-	if (!network) {
-		return 1;
+	const auto route = this->route(id, dcId);
+	if (!route) {
+		return RouteState::Unknown;
 	}
-	const auto i = network->routes.find(RouteKey(id, dcId));
-	if (i == network->routes.end()) {
-		return 1;
-	}
-	const auto &route = i->second;
-	if (route.fails >= kFailsToRest) {
-		const auto shift = std::min(route.fails - kFailsToRest, 5);
+	if (route->fails >= kFailsToRest) {
+		const auto shift = std::min(route->fails - kFailsToRest, 5);
 		const auto rest = std::min(kFirstRest << shift, kMaxRest);
-		if (Fresh(route.failedAt, rest, now)) {
-			return 2;
+		if (Fresh(route->failedAt, rest, now)) {
+			return RouteState::Resting;
 		}
 	}
-	return (!route.fails && Fresh(route.wonAt, kRouteWinLives, now)) ? 0 : 1;
+	if (Fresh(route->stalledAt, DistrustFor(route->stalls), now)) {
+		return RouteState::Stalled;
+	} else if (routeSlow(id, dcId, now)) {
+		return RouteState::Slow;
+	}
+	const auto usedAt = std::max(route->wonAt, route->pingedAt);
+	return (!route->fails
+		&& Fresh(usedAt, kRouteWinLives, now)
+		&& routePing(id, dcId, now) <= kSlowPing)
+		? RouteState::Good
+		: RouteState::Unknown;
 }
 
-void BypassMemory::routeWon(const QString &id, int dcId, int64_t now) {
+bool BypassMemory::routeSlow(
+		const QString &id,
+		int dcId,
+		int64_t now) const {
+	const auto route = this->route(id, dcId);
+	return route
+		&& route->previousPing
+		&& Fresh(route->pingedAt, kSlowLives, now)
+		&& routePing(id, dcId, now) > kSlowPing;
+}
+
+int BypassMemory::routeOrder(
+		const QString &id,
+		int dcId,
+		int64_t now) const {
+	// Close pings are the same, the default order decides then.
+	return routePing(id, dcId, now) / kPingStep;
+}
+
+int BypassMemory::routePing(
+		const QString &id,
+		int dcId,
+		int64_t now) const {
+	const auto route = this->route(id, dcId);
+	return (!route || !Fresh(route->pingedAt, kPingLives, now))
+		? 0
+		: route->previousPing // One late packet doesn't make a route slow.
+		? std::min(route->ping, route->previousPing)
+		: route->ping;
+}
+
+int BypassMemory::routeStalls(
+		const QString &id,
+		int dcId,
+		int64_t now) const {
+	const auto route = this->route(id, dcId);
+	return (route
+		&& Fresh(
+			route->stalledAt,
+			DistrustFor(route->stalls) + kStallsLive,
+			now))
+		? route->stalls
+		: 0;
+}
+
+void BypassMemory::routePinged(
+		const QString &id,
+		int dcId,
+		int64_t now,
+		int ping) {
+	if (ping <= 0) {
+		return;
+	}
+	auto &route = _networks[_key].routes[RouteKey(id, dcId)];
+	route.previousPing = Fresh(route.pingedAt, kSlowLives, now)
+		? route.ping
+		: 0;
+	route.ping = std::min(ping, kMaxPing);
+	route.pingedAt = now;
+}
+
+void BypassMemory::routeWon(
+		const QString &id,
+		int dcId,
+		int64_t now,
+		int ping) {
+	routePinged(id, dcId, now, ping);
 	auto &route = _networks[_key].routes[RouteKey(id, dcId)];
 	route.wonAt = now;
 
@@ -207,10 +307,15 @@ void BypassMemory::routeFailed(const QString &id, int dcId, int64_t now) {
 	route.failedAt = now;
 }
 
-void BypassMemory::routeStalled(const QString &id, int dcId, int64_t now) {
+void BypassMemory::routeStalled(
+		const QString &id,
+		int dcId,
+		int64_t now,
+		int64_t usedAt) {
 	auto &route = _networks[_key].routes[RouteKey(id, dcId)];
-	if (!SameStall(route.stalledAt, route.wonAt, now)) {
+	if (!SameStall(route.stalledAt, usedAt, now)) {
 		routeFailed(id, dcId, now);
+		route.stalls = std::min(routeStalls(id, dcId, now) + 1, 16);
 		route.stalledAt = now;
 	}
 }
@@ -235,6 +340,11 @@ QByteArray BypassMemory::serialize() const {
 				{ QStringLiteral("won"), Time(route.wonAt) },
 				{ QStringLiteral("failed"), Time(route.failedAt) },
 				{ QStringLiteral("fails"), route.fails },
+				{ QStringLiteral("stalled"), Time(route.stalledAt) },
+				{ QStringLiteral("stalls"), route.stalls },
+				{ QStringLiteral("pinged"), Time(route.pingedAt) },
+				{ QStringLiteral("ping"), route.ping },
+				{ QStringLiteral("previous"), route.previousPing },
 			});
 		}
 		networks.insert(key, QJsonObject{
@@ -270,10 +380,18 @@ void BypassMemory::deserialize(const QByteArray &data) {
 			auto &route = network.routes[j.key()];
 			route.wonAt = Time(fields, "won");
 			route.failedAt = Time(fields, "failed");
-			route.fails = std::clamp(
-				fields.value(QStringLiteral("fails")).toInt(),
-				0,
-				16);
+			route.stalledAt = Time(fields, "stalled");
+			route.pingedAt = Time(fields, "pinged");
+			const auto number = [&](const char *key, int max) {
+				return std::clamp(
+					fields.value(QLatin1String(key)).toInt(),
+					0,
+					max);
+			};
+			route.fails = number("fails", 16);
+			route.stalls = number("stalls", 16);
+			route.ping = number("ping", kMaxPing);
+			route.previousPing = number("previous", kMaxPing);
 		}
 	}
 }

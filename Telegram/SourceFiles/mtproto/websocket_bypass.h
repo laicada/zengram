@@ -57,10 +57,24 @@ void SetWebSocketBypassDomains(const QString &value);
 void WebSocketBypassWon(
 	int protocolDcId,
 	const QString &routeId,
+	crl::time ping,
 	bool tcpWasSilent,
 	const std::vector<QString> &failedRouteIds);
-void WebSocketBypassStalled(int protocolDcId, const QString &routeId);
+void WebSocketBypassStalled(
+	int protocolDcId,
+	const QString &routeId,
+	crl::time connectedFor);
 void WebSocketBypassNetworkChanged();
+
+// Remembers the answer time of a live connection. Returns true if it is slow
+// and there is another route that is faster or wasn't tried yet.
+[[nodiscard]] bool WebSocketBypassPinged(
+	int protocolDcId,
+	const QString &routeId,
+	crl::time ping);
+
+// Pings and freezes of the routes used in this network, for the check.
+[[nodiscard]] QString WebSocketBypassHistory(int dcId);
 
 // Regular connections are blocked in this network, at least partly.
 [[nodiscard]] bool WebSocketBypassNeeded();

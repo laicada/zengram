@@ -42,6 +42,8 @@ constexpr auto kTcpSilenceTimeout = crl::time(1000);
 constexpr auto kRouteSilenceTimeout = crl::time(3000);
 constexpr auto kEarlyBreakTimeout = crl::time(5000);
 constexpr auto kBypassPriority = 10;
+constexpr auto kLeaveSlowRouteInterval = 30 * 60 * crl::time(1000);
+constexpr auto kPingTrafficLimit = uint64(16 * 1024);
 constexpr auto kMaxConnectedTimeout = crl::time(8000);
 constexpr auto kOutageRetryInterval = crl::time(4000);
 constexpr auto kCheckConnectionTimeout = crl::time(1000);
@@ -736,6 +738,8 @@ void SessionPrivate::tryToSend() {
 		}
 		_pingSendAt = pingRequest->lastSentTime + kPingSendAfter;
 		_pingId = base::take(_pingIdToSend);
+		_pingSentAt = crl::now();
+		_pingWithTraffic = false;
 	} else if (!sendAll) {
 		DEBUG_LOG(("MTP Info: dc %1 sending only service or bind."
 			).arg(_shiftedDcId));
@@ -1108,6 +1112,9 @@ void SessionPrivate::tryToSend() {
 				kCheckSentRequestTimeout);
 		}
 	}
+	if (_pingId && _pingSentAt && haveSentBytes() > kPingTrafficLimit) {
+		_pingWithTraffic = true;
+	}
 	sendSecureRequest(std::move(toSendRequest), needAnyResponse, sendAll);
 	if (someSkipped) {
 		InvokeQueued(this, [=] {
@@ -1323,6 +1330,7 @@ void SessionPrivate::onSentSome(uint64 size, bool behindUnanswered) {
 			}
 		}
 		_waitForReceivedTimer.callOnce(remain);
+		_fastCheck = false;
 	}
 	if (!_firstSentAt) {
 		_firstSentAt = crl::now();
@@ -1406,6 +1414,7 @@ void SessionPrivate::checkConnection() {
 		&& _allowFastCheckAt <= crl::now()
 		&& !haveSentBytes()) {
 		_waitForReceivedTimer.callOnce(budget);
+		_fastCheck = true;
 	}
 }
 
@@ -1419,7 +1428,10 @@ void SessionPrivate::waitReceivedFailed() {
 			kMaxReceiveTimeout);
 	}
 	_allowFastCheckAt = crl::now() + kPingSendAfter;
-	reportStallToBypass();
+	if (!base::take(_fastCheck)) {
+		// After a sleep or a network change the route isn't to blame.
+		reportStallToBypass();
+	}
 	doDisconnect();
 	if (_retryTimer.isActive()) {
 		return;
@@ -2194,6 +2206,7 @@ SessionPrivate::HandleResult SessionPrivate::handleOneReceived(
 		}
 		if (data.vping_id().v == _pingId) {
 			_pingId = 0;
+			checkRouteSpeed(crl::now() - _pingSentAt);
 		} else {
 			DEBUG_LOG(("Message Info: just pong..."));
 		}
@@ -2766,6 +2779,7 @@ void SessionPrivate::reportConnectionToBypass(const TestConnection &used) {
 		WebSocketBypassWon(
 			getProtocolDcId(),
 			used.routeId,
+			used.data->pingTime(),
 			tcpSilent,
 			failed);
 	}
@@ -2781,7 +2795,10 @@ void SessionPrivate::reportStallToBypass() {
 	if (_bypassUsed && _connection) {
 		_stalled = true;
 		_stalledRouteId = _routeId;
-		WebSocketBypassStalled(getProtocolDcId(), _routeId);
+		WebSocketBypassStalled(
+			getProtocolDcId(),
+			_routeId,
+			crl::now() - _connectionUsedAt);
 	}
 }
 
@@ -2792,6 +2809,35 @@ void SessionPrivate::checkEarlyBreak(
 		&& crl::now() - _connectionUsedAt < kEarlyBreakTimeout) {
 		reportStallToBypass();
 	}
+}
+
+// Everything sent waits for a slow route, so leave it for a better one.
+void SessionPrivate::checkRouteSpeed(crl::time ping) {
+	if (!_bypassUsed
+		|| _routeId.isEmpty()
+		|| GetDcIdShift(_shiftedDcId) != 0
+		|| _pingWithTraffic
+		|| !WebSocketBypassPinged(getProtocolDcId(), _routeId, ping)) {
+		return;
+	}
+	const auto now = crl::now();
+	if ((_slowRouteLeftAt
+		&& now - _slowRouteLeftAt < kLeaveSlowRouteInterval)
+		|| _keyCreator
+		|| getState() != ConnectedState) {
+		return;
+	}
+	_slowRouteLeftAt = now;
+	DEBUG_LOG(("MTP Info: ping %1ms through '%2', looking for a better route."
+		).arg(ping
+		).arg(_routeId));
+
+	// We are inside of handling the received data.
+	InvokeQueued(this, [=, used = _connectionUsedAt] {
+		if (_connection && _connectionUsedAt == used) {
+			restart();
+		}
+	});
 }
 
 void SessionPrivate::useTestConnection(

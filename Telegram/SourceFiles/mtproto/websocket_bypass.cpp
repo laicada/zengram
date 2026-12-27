@@ -27,7 +27,7 @@ namespace {
 constexpr auto kTestModeDcIdShift = 10000;
 constexpr auto kMaxDomains = 4;
 constexpr auto kMaxRoutes = 6;
-constexpr auto kTriedRank = 10;
+constexpr auto kTriedRank = 100;
 constexpr auto kDirectCrowded = 5;
 constexpr auto kNetworkKeyLives = crl::time(5000);
 constexpr auto kSaveDelay = crl::time(2000);
@@ -35,7 +35,9 @@ constexpr auto kSaveDelay = crl::time(2000);
 // TCP starts first where it isn't known to be blocked.
 constexpr auto kHeadStartUnknown = crl::time(700);
 constexpr auto kHeadStartWorks = crl::time(2000);
-constexpr auto kHeadStartBest = crl::time(1200);
+constexpr auto kHeadStartBestMin = crl::time(400);
+constexpr auto kHeadStartBestMax = crl::time(1200);
+constexpr auto kHeadStartBestPings = 6; // Round trips to connect, and spare.
 constexpr auto kNextRouteDelay = crl::time(300);
 constexpr auto kTcpLastResortDelay = crl::time(3000);
 
@@ -361,23 +363,45 @@ WebSocketPlan PrepareWebSocketPlan(
 	QMutexLocker lock(&memory.mutex);
 	const auto &data = PrepareMemory(memory);
 	result.tcp = data.tcp(dcId, now);
-	auto ranked = std::vector<std::pair<int, WebSocketRoute>>();
+	struct Ranked {
+		int rank = 0;
+		int order = 0;
+		crl::time headStart = kNextRouteDelay;
+		WebSocketRoute route;
+	};
+	auto ranked = std::vector<Ranked>();
 	ranked.reserve(routes.size());
 	for (auto &route : routes) {
-		auto rank = 2 * data.routeRank(route.id, dcId, now);
+		const auto state = data.routeState(route.id, dcId, now);
+		auto entry = Ranked{
+			.rank = 2 * int(state),
+			.order = (state == RouteState::Stalled)
+				? data.routeStalls(route.id, dcId, now)
+				: data.routeOrder(route.id, dcId, now),
+		};
+		if (state == RouteState::Good) {
+			entry.headStart = std::clamp(
+				crl::time(kHeadStartBestPings
+					* data.routePing(route.id, dcId, now)),
+				kHeadStartBestMin,
+				kHeadStartBestMax);
+		} else if (state == RouteState::Unknown) {
+			entry.order = 0;
+		}
 		if (crowded && IsDirect(route.id)) {
-			// After untested routes, before the ones that failed.
-			rank = std::max(rank, 3);
+			// After untested routes, before the ones that are bad.
+			entry.rank = std::max(entry.rank, 2 * int(RouteState::Unknown) + 1);
 		}
 		if (tried(route)) {
-			rank += kTriedRank;
+			entry.rank += kTriedRank;
 		}
-		ranked.emplace_back(rank, std::move(route));
+		entry.route = std::move(route);
+		ranked.push_back(std::move(entry));
 	}
 	lock.unlock();
 
-	ranges::stable_sort(ranked, ranges::less(), [](const auto &pair) {
-		return pair.first;
+	ranges::stable_sort(ranked, ranges::less(), [](const Ranked &entry) {
+		return std::pair(entry.rank, entry.order);
 	});
 	if (ranked.size() > kMaxRoutes) {
 		ranked.resize(kMaxRoutes);
@@ -388,10 +412,10 @@ WebSocketPlan PrepareWebSocketPlan(
 		: (result.tcp == TcpVerdict::Works)
 		? kHeadStartWorks
 		: kHeadStartUnknown;
-	for (auto &[rank, route] : ranked) {
-		result.entries.push_back({ std::move(route), delay });
-		delay += (!rank && result.entries.size() == 1)
-			? kHeadStartBest
+	for (auto &entry : ranked) {
+		result.entries.push_back({ std::move(entry.route), delay });
+		delay += (result.entries.size() == 1)
+			? entry.headStart
 			: kNextRouteDelay;
 	}
 	result.tcpDelay = blocked ? kTcpLastResortDelay : crl::time(0);
@@ -401,6 +425,7 @@ WebSocketPlan PrepareWebSocketPlan(
 void WebSocketBypassWon(
 		int protocolDcId,
 		const QString &routeId,
+		crl::time ping,
 		bool tcpWasSilent,
 		const std::vector<QString> &failedRouteIds) {
 	const auto dcId = std::abs(protocolDcId);
@@ -411,7 +436,7 @@ void WebSocketBypassWon(
 	if (routeId.isEmpty()) {
 		data.tcpWon(dcId, now);
 	} else {
-		data.routeWon(routeId, dcId, now);
+		data.routeWon(routeId, dcId, now, int(ping));
 		if (tcpWasSilent) {
 			data.tcpLost(dcId, now);
 		}
@@ -424,17 +449,68 @@ void WebSocketBypassWon(
 	ScheduleSave(memory);
 }
 
-void WebSocketBypassStalled(int protocolDcId, const QString &routeId) {
+void WebSocketBypassStalled(
+		int protocolDcId,
+		const QString &routeId,
+		crl::time connectedFor) {
 	const auto dcId = std::abs(protocolDcId);
+	const auto now = Now();
+	const auto usedAt = now - (connectedFor / 1000);
 	auto &memory = MemoryInstance();
 	QMutexLocker lock(&memory.mutex);
 	auto &data = PrepareMemory(memory);
 	if (routeId.isEmpty()) {
-		data.tcpStalled(dcId, Now());
+		data.tcpStalled(dcId, now, usedAt);
 	} else {
-		data.routeStalled(routeId, dcId, Now());
+		data.routeStalled(routeId, dcId, now, usedAt);
 	}
 	ScheduleSave(memory);
+}
+
+bool WebSocketBypassPinged(
+		int protocolDcId,
+		const QString &routeId,
+		crl::time ping) {
+	const auto routes = WebSocketRoutes(protocolDcId);
+	const auto dcId = std::abs(protocolDcId);
+	const auto now = Now();
+	auto &memory = MemoryInstance();
+	QMutexLocker lock(&memory.mutex);
+	auto &data = PrepareMemory(memory);
+	data.routePinged(routeId, dcId, now, int(ping));
+	ScheduleSave(memory);
+	if (!data.routeSlow(routeId, dcId, now)) {
+		return false;
+	}
+	const auto own = data.routePing(routeId, dcId, now);
+	return ranges::any_of(routes, [&](const WebSocketRoute &route) {
+		const auto state = data.routeState(route.id, dcId, now);
+		return (route.id != routeId)
+			&& ((state == RouteState::Unknown)
+				|| (state == RouteState::Good
+					&& data.routePing(route.id, dcId, now) * 2 < own));
+	});
+}
+
+QString WebSocketBypassHistory(int dcId) {
+	const auto routes = WebSocketRoutes(dcId);
+	const auto now = Now();
+	auto &memory = MemoryInstance();
+	QMutexLocker lock(&memory.mutex);
+	const auto &data = PrepareMemory(memory);
+	auto result = QStringList();
+	for (const auto &route : routes) {
+		const auto ping = data.routePing(route.id, dcId, now);
+		const auto stalls = data.routeStalls(route.id, dcId, now);
+		if (ping || stalls) {
+			// The user's own domains should not be named.
+			result.push_back(route.id.section(':', 0, 0)
+				+ '='
+				+ QString::number(ping)
+				+ (stalls ? u"/froze%1"_q.arg(stalls) : QString()));
+		}
+	}
+	return result.join(' ');
 }
 
 void WebSocketBypassNetworkChanged() {

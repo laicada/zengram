@@ -177,6 +177,7 @@ private:
 	void reportConnectionToBypass(const TestConnection &used);
 	void reportStallToBypass();
 	void checkEarlyBreak(not_null<AbstractConnection*> connection);
+	void checkRouteSpeed(crl::time ping);
 
 	// if badTime received - search for ids in sessionData->haveSent and sessionData->wereAcked and sync time/salt, return true if found
 	bool requestsFixTimeSalt(const QVector<MTPlong> &ids, const OuterInfo &info);
@@ -242,6 +243,7 @@ private:
 	base::Timer _waitForBetterTimer;
 	crl::time _waitForReceived = 0;
 	crl::time _allowFastCheckAt = 0;
+	bool _fastCheck = false; // The wait for an answer was cut short.
 	crl::time _waitForConnected = 0;
 	bool _bypassUsed = false; // Bypass routes take part in this attempt.
 	QString _routeId; // Of the current connection.
@@ -249,6 +251,7 @@ private:
 	bool _stalled = false;
 	bool _tcpFailed = false;
 	crl::time _connectionUsedAt = 0;
+	crl::time _slowRouteLeftAt = 0;
 	std::vector<QString> _failedRouteIds; // In this attempt.
 	std::vector<QString> _triedRouteIds; // Since the last success.
 	crl::time _firstSentAt = -1;
@@ -256,6 +259,8 @@ private:
 	mtpPingId _pingId = 0;
 	mtpPingId _pingIdToSend = 0;
 	crl::time _pingSendAt = 0;
+	crl::time _pingSentAt = 0;
+	bool _pingWithTraffic = false; // Its time says nothing about the route.
 	mtpMsgId _pingMsgId = 0;
 	base::Timer _pingSender;
 	base::Timer _checkSentRequestsTimer;

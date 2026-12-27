@@ -18,7 +18,9 @@ nothing on the way can read them. Calls use UDP and don't go this way.
 They start one after another, the first one to answer is used. What worked and
 what didn't is kept for each network in `tdata/zengram_bypass.json` (networks
 are stored as hashes) and changes the order next time; no way is excluded for
-good. A regular connection is considered blocked for 30 minutes (up to 2 hours
+good. Fast ways go first. A way that answers slower than 0.6 seconds twice in a
+row, or freezes twice after connecting, goes after those that weren't tried yet, and
+the main connection leaves a slow way by itself. A regular connection is considered blocked for 30 minutes (up to 2 hours
 if it repeats) when it was silent twice while another way won, or when it froze
 twice.
 
@@ -61,4 +63,6 @@ milliseconds, a word is the reason: `silent` no answer, `dns` the name is not
 found, `refused` or `closed` the connection was dropped, `tls` and
 `tls-silent` TLS was cut, `http302` this server isn't there, `http5xx`
 Cloudflare couldn't reach Telegram. `(blocked)` means the regular connection
-is known to be blocked in this network.
+is known to be blocked in this network. After `used:` come the ways that carried
+messages lately, with their answer time and how many times they froze
+(`cf=80/froze2`), then the settings that delay sending, if they are on.
