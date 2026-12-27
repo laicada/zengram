@@ -308,6 +308,9 @@ void Rain::tick() {
 		.unit = RuneUnit(),
 	};
 	auto fading = false;
+	if (mode == Mode::Event) {
+		RainEventShown();
+	}
 	if (mode != Mode::None) {
 		addFirstDrops();
 		const auto level = theme ? RainThemeLevel() : RainEventLevel();

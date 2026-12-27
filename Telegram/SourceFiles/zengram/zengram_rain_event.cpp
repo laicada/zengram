@@ -28,7 +28,7 @@ constexpr auto kDay = TimeId(24 * 60 * 60);
 // THE DATE OF THE EVENT. Seconds since 1970 in UTC, for example what
 // `date -d '2027-01-08 20:00 Europe/Kyiv' +%s` prints. No event while it is
 // zero.
-constexpr auto kEventStart = TimeId(0);
+constexpr auto kEventStart = TimeId(1798452000); // 2026-12-28 13:00 Moscow.
 constexpr auto kEventLength = 7 * kDay;
 
 constexpr auto kOfferLimit = 14 * kDay;
@@ -37,9 +37,8 @@ constexpr auto kOfferDelay = crl::time(3000);
 constexpr auto kFirstDrops = crl::time(6200); // Only single drops.
 constexpr auto kOpening = crl::time(60 * 1000);
 constexpr auto kEnding = crl::time(60 * 1000);
-constexpr auto kLateOpening = crl::time(3000);
+constexpr auto kShortOpening = crl::time(3000);
 constexpr auto kSwitching = crl::time(1500);
-constexpr auto kLateAfter = crl::time(5000);
 
 constexpr auto kPreviewLength = TimeId(120);
 constexpr auto kPreviewEnding = crl::time(12 * 1000);
@@ -76,16 +75,18 @@ public:
 	[[nodiscard]] float64 level() const;
 	[[nodiscard]] std::optional<crl::time> openingPassed() const;
 
+	void shown();
 	void preview();
+	void endPreview();
 
 private:
 	void check();
 
-	Event _event;
+	Event _event{ .start = kEventStart, .till = kEventStart + kEventLength };
 	rpl::variable<bool> _going = false;
-	crl::time _started = 0; // In crl::now(), like the others.
-	crl::time _till = 0;
-	std::optional<crl::time> _late; // Not from the beginning.
+	crl::time _till = 0; // In crl::now(), like the others.
+	std::optional<crl::time> _opened; // Waits for someone to look.
+	bool _seenBefore = false; // Zengram was restarted during the event.
 	bool _enabled = true;
 	crl::time _switched = 0;
 	base::Timer _timer;
@@ -94,8 +95,7 @@ private:
 };
 
 Schedule::Schedule()
-: _event{ .start = kEventStart, .till = kEventStart + kEventLength }
-, _enabled(Enabled(Option::RainEvent))
+: _enabled(Enabled(Option::RainEvent))
 , _timer([=] { check(); }) {
 	EnabledValue(
 		Option::RainEvent
@@ -111,18 +111,11 @@ void Schedule::check() {
 		return;
 	}
 	const auto now = base::unixtime::now();
-	const auto ms = crl::now();
 	if (now < _event.start) {
 		_going = false;
 	} else if (now < _event.till) {
-		_till = ms + (_event.till - now) * crl::time(1000);
-		if (!_going.current()) {
-			_started = ms - (now - _event.start) * crl::time(1000);
-			_late = (ms - _started > kLateAfter)
-				? std::make_optional(ms)
-				: std::nullopt;
-			_going = true;
-		}
+		_till = crl::now() + (_event.till - now) * crl::time(1000);
+		_going = true;
 	} else {
 		_going = false;
 		return;
@@ -134,9 +127,17 @@ void Schedule::check() {
 		kMaxCheckDelay));
 }
 
+void Schedule::shown() {
+	if (going() && _enabled && !_opened) {
+		_opened = crl::now();
+		_seenBefore = !_event.preview && (RainEventSeen() == _event.start);
+	}
+}
+
 void Schedule::preview() {
 	const auto now = base::unixtime::now();
 	_going = false;
+	_opened = std::nullopt;
 	_event = Event{
 		.start = now,
 		.till = now + kPreviewLength,
@@ -145,14 +146,25 @@ void Schedule::preview() {
 	check();
 }
 
+void Schedule::endPreview() {
+	if (_event.preview) {
+		_opened = std::nullopt;
+		_event = Event{
+			.start = kEventStart,
+			.till = kEventStart + kEventLength,
+		};
+		check();
+	}
+}
+
 float64 Schedule::level() const {
-	if (!going()) {
+	if (!going() || !_opened) {
 		return 0.;
 	}
 	const auto now = crl::now();
-	const auto opening = _late
-		? Part(now - *_late, kLateOpening)
-		: OpeningLevel(now - _started);
+	const auto opening = _seenBefore
+		? Part(now - *_opened, kShortOpening)
+		: OpeningLevel(now - *_opened);
 	const auto ending = Part(
 		_till - now,
 		_event.preview ? kPreviewEnding : kEnding);
@@ -165,8 +177,11 @@ float64 Schedule::level() const {
 }
 
 std::optional<crl::time> Schedule::openingPassed() const {
-	const auto passed = crl::now() - _started;
-	return (going() && _enabled && !_late && passed < kOpening)
+	if (!going() || !_enabled || !_opened || _seenBefore) {
+		return std::nullopt;
+	}
+	const auto passed = crl::now() - *_opened;
+	return (passed < kOpening)
 		? std::make_optional(passed)
 		: std::nullopt;
 }
@@ -247,6 +262,7 @@ void WaitForOffer(not_null<Window::Controller*> window) {
 			return;
 		}
 		SetRainEventOffered(Current().event().start);
+		Current().endPreview();
 		if (!Look::RainTheme()) {
 			window->show(Box(OfferBox));
 		}
@@ -285,6 +301,10 @@ std::optional<crl::time> RainOpeningPassed() {
 
 void ShowRainOpening() {
 	ThemeOpening() = crl::now();
+}
+
+void RainEventShown() {
+	Current().shown();
 }
 
 void RainEventWatched() {

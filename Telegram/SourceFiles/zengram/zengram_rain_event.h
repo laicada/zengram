@@ -28,6 +28,10 @@ namespace Zengram {
 // The rain theme can show the opening too.
 void ShowRainOpening();
 
+// A chat is on the screen. The first drop falls when it happens for the first
+// time during the event, so that nobody misses the beginning.
+void RainEventShown();
+
 // The event was on the screen, so the theme can be offered after it.
 void RainEventWatched();
 
