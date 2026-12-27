@@ -338,6 +338,9 @@ void Loaders::loadData(AudioMsgId audio, crl::time positionMs) {
 		return;
 	} else if (state == AL_STOPPED && !internal::CheckAudioDeviceConnected()) {
 		return;
+	} else if (state == AL_STOPPED && track->nothingToRestart()) {
+		needToCheck();
+		return;
 	}
 
 	alSourcef(

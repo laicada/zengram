@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/view/media_view_playback_progress.h"
 #include "storage/storage_account.h"
 #include "window/window_controller.h"
+#include "zengram/zengram_settings.h"
 #include "zengram/zengram_voice_part.h"
 
 namespace Media {
@@ -416,7 +417,37 @@ void Instance::playlistUpdated(not_null<Data*> data) {
 		data->playlistIndex = std::nullopt;
 		data->shuffleData = nullptr;
 	}
+	preloadNextVoice(data);
 	data->playlistChanges.fire({});
+}
+
+void Instance::preloadNextVoice(not_null<Data*> data) {
+	if (data->type != AudioMsgId::Type::Voice
+		|| !data->streamed
+		|| !data->playlistIndex
+		|| OptionDisableAutoplayNext.value()
+		|| !Zengram::Enabled(Zengram::Option::VoiceNoPauses)) {
+		return;
+	}
+	const auto item = itemByIndex(data, *data->playlistIndex + 1);
+	const auto media = item ? item->media() : nullptr;
+	const auto document = media ? media->document() : nullptr;
+	if (!document
+		|| media->ttlSeconds()
+		|| (data->preloadedNext == item->fullId())
+		|| !document->isVoiceMessage()
+		|| !document->saveToCache()
+		|| document->loading()
+		|| document->uploading()
+		|| document->cancelled()) {
+		return;
+	}
+	data->preloadedNext = item->fullId();
+	document->save(
+		item->fullId(),
+		QString(),
+		LoadFromCloudOrLocal,
+		true);
 }
 
 bool Instance::validPlaylist(not_null<const Data*> data) const {
@@ -995,6 +1026,11 @@ Streaming::PlaybackOptions Instance::streamingOptions(
 		: Streaming::Mode::Audio;
 	result.speed = LookupPlaybackSpeed(audioId);
 	result.audioId = audioId;
+	if (document && document->isVoiceMessage()) {
+		using namespace Zengram;
+		result.skipPauses = Enabled(Option::VoiceNoPauses);
+		result.liftQuiet = Enabled(Option::VoiceLiftQuiet);
+	}
 	if (position >= 0) {
 		result.position = position;
 	} else if (document) {

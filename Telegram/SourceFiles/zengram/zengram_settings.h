@@ -58,6 +58,8 @@ enum class Option {
 	HideServiceNoise, // Hide "joined", "left", "pinned" in groups.
 	PeerTime,         // Local time of a person near the name.
 	RainEvent,        // The rain in all the chats while the event goes (on).
+	VoiceNoPauses,    // Play voice messages without pauses.
+	VoiceLiftQuiet,   // Play quiet voice messages louder.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 

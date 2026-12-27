@@ -31,7 +31,14 @@ ChildFFMpegLoader::ChildFFMpegLoader(
 bool ChildFFMpegLoader::open(crl::time positionMs, float64 speed) {
 	const auto sample = (positionMs * samplesFrequency()) / 1000LL;
 	overrideDuration(sample, _parentData->duration);
-	return initUsingContext(_parentData->codec.get(), speed);
+	if (!initUsingContext(_parentData->codec.get(), speed)) {
+		return false;
+	} else if (_parentData->voiceCleaning) {
+		initVoiceCleaner(
+			_parentData->voiceCleaning,
+			_parentData->voiceTimeline);
+	}
+	return true;
 }
 
 auto ChildFFMpegLoader::readFromInitialFrame() -> ReadResult {

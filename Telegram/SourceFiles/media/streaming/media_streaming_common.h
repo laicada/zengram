@@ -52,6 +52,8 @@ struct PlaybackOptions {
 	float64 speed = 1.; // Valid values between 0.5 and 2.
 	float64 volume = 1.; // Valid values between 0. and 1.
 	AudioMsgId audioId;
+	bool skipPauses = false; // Only for voice messages, without video.
+	bool liftQuiet = false; // The same.
 	bool syncVideoByAudio = true;
 	bool waitForMarkAsShown = false;
 	bool hwAllowed = false;

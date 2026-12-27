@@ -25,6 +25,12 @@ namespace Core {
 class FileLocation;
 } // namespace Core
 
+namespace Zengram {
+class VoiceCleaner;
+class VoiceTimeline;
+struct VoiceCleaning;
+} // namespace Zengram
+
 namespace Media {
 
 class AbstractFFMpegLoader : public AudioPlayerLoader {
@@ -108,6 +114,9 @@ public:
 
 protected:
 	bool initUsingContext(not_null<AVCodecContext*> context, float64 speed);
+	void initVoiceCleaner(
+		const Zengram::VoiceCleaning &cleaning,
+		std::shared_ptr<Zengram::VoiceTimeline> timeline);
 	[[nodiscard]] ReadResult readFromReadyContext(
 		not_null<AVCodecContext*> context);
 
@@ -122,6 +131,10 @@ private:
 		FFmpeg::FramePointer frame;
 	};
 	[[nodiscard]] ReadResult readFromReadyFrame();
+	[[nodiscard]] ReadResult cleanOrRead(
+		not_null<AVFrame*> frame,
+		int64 samples);
+	[[nodiscard]] ReadResult readCleaned();
 	[[nodiscard]] ReadResult readOrBufferForFilter(
 		not_null<AVFrame*> frame,
 		int64 samplesOverride);
@@ -143,6 +156,8 @@ private:
 	FFmpeg::FramePointer _frame;
 	FFmpeg::FramePointer _resampledFrame;
 	FFmpeg::FramePointer _filteredFrame;
+	FFmpeg::FramePointer _cleanedFrame;
+	std::unique_ptr<Zengram::VoiceCleaner> _voiceCleaner;
 	int _resampledFrameCapacity = 0;
 
 	int64 _framesQueuedSamples = 0;

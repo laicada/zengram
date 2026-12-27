@@ -495,6 +495,7 @@ void Mixer::Track::setExternalData(
 		std::unique_ptr<ExternalSoundData> data) {
 	nextSpeed = speed = data ? data->speed : 1.;
 	volume = data ? data->volume : 1.;
+	voiceTimeline = data ? data->voiceTimeline : nullptr;
 	externalData = std::move(data);
 }
 
@@ -506,6 +507,13 @@ void Mixer::Track::updateWithSpeedPosition() {
 	withSpeed.position = SpeedDependentPosition(state.position, speed);
 	withSpeed.fineTunedPosition = withSpeed.position;
 	withSpeed.sourcePosition = withSpeed.position;
+}
+
+bool Mixer::Track::nothingToRestart() const {
+	return voiceTimeline
+		&& (withSpeed.bufferedLength > 0)
+		&& (withSpeed.sourcePosition
+			>= withSpeed.bufferedPosition + withSpeed.bufferedLength);
 }
 
 int64 Mixer::Track::SpeedIndependentPosition(
@@ -983,7 +991,9 @@ void Mixer::resume(const AudioMsgId &audio, bool fast) {
 				alGetSourcei(track->stream.source, AL_SOURCE_STATE, &state);
 				if (!checkCurrentALError(type)) return;
 
-				if (state != AL_PLAYING) {
+				const auto skip = (state == AL_STOPPED)
+					&& track->nothingToRestart();
+				if (state != AL_PLAYING && !skip) {
 					if (state == AL_STOPPED && !internal::CheckAudioDeviceConnected()) {
 						return;
 					}
@@ -1106,7 +1116,11 @@ TrackState Mixer::currentState(AudioMsgId::Type type) {
 	if (!current) {
 		return TrackState();
 	}
-	return current->state;
+	auto result = current->state;
+	if (const auto timeline = current->voiceTimeline.get()) {
+		result.position = timeline->toMessage(result.position);
+	}
+	return result;
 }
 
 void Mixer::setStoppedState(Track *current, State state) {

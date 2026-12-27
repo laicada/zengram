@@ -58,6 +58,10 @@ on. Time spent in Zengram today is at the bottom of that section.
   text. Without a secret word it is only a disguise, any Zengram can read it;
   with a secret word set in the chat only those who know it can.
 - **Reply to a part of a voice message:** choose the piece you answer to.
+- **Voice messages without pauses** (Experimental): long pauses are cut
+  short while playing, the next voice message is loaded in advance and starts
+  right after the previous one, a quiet voice can be made louder. The message
+  itself doesn't change.
 - **Rune theme:** messages, counters, voice messages and the chat background
   come alive with runes. While it is on, the theme editor has the tab "Runes"
   with a switch for each effect. At the first start of 0.1.4 everyone sees the

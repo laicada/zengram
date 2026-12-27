@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/file_location.h"
 #include "ffmpeg/ffmpeg_utility.h"
 #include "media/media_common.h"
+#include "zengram/zengram_voice_clean.h"
 
 extern "C" {
 #include <libavfilter/buffersink.h>
@@ -331,6 +332,10 @@ auto AbstractAudioFFMpegLoader::readFromReadyContext(
 	}
 
 	if (error.code() == AVERROR_EOF) {
+		if (_voiceCleaner && !_voiceCleaner->finished()) {
+			_voiceCleaner->finish();
+			return readCleaned();
+		}
 		enqueueFramesFinished();
 		if (!_filterGraph) {
 			return ReadError::EndOfFile;
@@ -603,7 +608,7 @@ auto AbstractAudioFFMpegLoader::readFromReadyFrame()
 		if (!raw->nb_samples) {
 			return ReadError::Retry;
 		}
-		return readOrBufferForFilter(raw, raw->nb_samples);
+		return cleanOrRead(raw, raw->nb_samples);
 	} else if (!initResampleForFrame()) {
 		return ReadError::Other;
 	}
@@ -628,7 +633,62 @@ auto AbstractAudioFFMpegLoader::readFromReadyFrame()
 	} else if (!samples) {
 		return ReadError::Retry;
 	}
-	return readOrBufferForFilter(_resampledFrame.get(), samples);
+	return cleanOrRead(_resampledFrame.get(), samples);
+}
+
+void AbstractAudioFFMpegLoader::initVoiceCleaner(
+		const Zengram::VoiceCleaning &cleaning,
+		std::shared_ptr<Zengram::VoiceTimeline> timeline) {
+	const auto supported = (_swrDstSampleFormat == AV_SAMPLE_FMT_S16)
+		|| (_swrDstSampleFormat == AV_SAMPLE_FMT_S16P
+			&& _outputChannels == 1);
+	if (supported) {
+		_voiceCleaner = std::make_unique<Zengram::VoiceCleaner>(
+			cleaning,
+			_swrDstRate,
+			_outputChannels,
+			startedAtSample(),
+			std::move(timeline));
+	}
+}
+
+auto AbstractAudioFFMpegLoader::cleanOrRead(
+	not_null<AVFrame*> frame,
+	int64 samples)
+-> ReadResult {
+	if (!_voiceCleaner) {
+		return readOrBufferForFilter(frame, samples);
+	}
+	_voiceCleaner->push(
+		reinterpret_cast<const int16_t*>(frame->extended_data[0]),
+		samples);
+	return readCleaned();
+}
+
+auto AbstractAudioFFMpegLoader::readCleaned() -> ReadResult {
+	const auto data = _voiceCleaner->take();
+	if (data.empty()) {
+		return ReadError::Retry;
+	}
+	// The previous frame may still be used by the queue or by the filter,
+	// so each time there is a new one.
+	const auto samples = int(data.size()) / _outputChannels;
+	_cleanedFrame = FFmpeg::MakeFramePointer();
+	_cleanedFrame->sample_rate = _swrDstRate;
+	_cleanedFrame->format = _swrDstSampleFormat;
+	av_channel_layout_copy(
+		&_cleanedFrame->ch_layout,
+		&_swrDstChannelLayout);
+	_cleanedFrame->nb_samples = samples;
+	if (AvErrorWrap error = av_frame_get_buffer(_cleanedFrame.get(), 0)) {
+		LogError(u"av_frame_get_buffer"_q, error);
+		return ReadError::Other;
+	}
+	memcpy(
+		_cleanedFrame->extended_data[0],
+		data.data(),
+		data.size() * sizeof(int16_t));
+	return readOrBufferForFilter(_cleanedFrame.get(), samples);
 }
 
 auto AbstractAudioFFMpegLoader::readOrBufferForFilter(

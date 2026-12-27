@@ -86,6 +86,8 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::HideServiceNoise, "hide_service_noise", false },
 	OptionInfo{ Option::PeerTime, "peer_time", false },
 	OptionInfo{ Option::RainEvent, "rain_event", true },
+	OptionInfo{ Option::VoiceNoPauses, "voice_no_pauses", false },
+	OptionInfo{ Option::VoiceLiftQuiet, "voice_lift_quiet", false },
 	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 

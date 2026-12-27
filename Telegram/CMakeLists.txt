@@ -3041,6 +3041,8 @@ PRIVATE
     zengram/zengram_updater.cpp
     zengram/zengram_updater.h
     zengram/zengram_version.h
+    zengram/zengram_voice_clean.cpp
+    zengram/zengram_voice_clean.h
     zengram/zengram_voice_part.cpp
     zengram/zengram_voice_part.h
     zengram/zengram_water.cpp
