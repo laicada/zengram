@@ -53,6 +53,15 @@ on. Time spent in Zengram today is at the bottom of that section.
   around by itself and remembers what works in each network. "Check the
   bypass" in Settings → Zengram → Network shows which Telegram servers are
   available. How it works and how to add your own way: [bypass.md](bypass.md).
+- **Rune cipher** (Experimental): a lock by the message field. While it is
+  closed, messages are sent in runes: other apps show runes, Zengram shows the
+  text. Without a secret word it is only a disguise, any Zengram can read it;
+  with a secret word set in the chat only those who know it can.
+- **Reply to a part of a voice message:** choose the piece you answer to.
+- **Rune theme:** messages, counters, voice messages and the chat background
+  come alive with runes. While it is on, the theme editor has the tab "Runes"
+  with a switch for each effect. At the first start of 0.1.4 everyone sees the
+  runes awaken once, in any theme.
 - **ZEN look:** themes with a horizon line or waves behind the chat.
 - **Theme editor** for colors, messages, userpics, unread counters and
   background. In winter any theme has snow and colored garlands.
