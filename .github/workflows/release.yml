@@ -1,0 +1,30 @@
+name: Release 0.1.4
+on: push
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: notes.md
+          sparse-checkout-cone-mode: false
+      - run: |
+          gh api "repos/$GH_REPO/actions/artifacts/17976093910/zip" > build.zip
+          echo "748b553a445828a46fade896461c4e81b6b3b477e9881c65cbb4bab9e20d9d3f  build.zip" | sha256sum -c
+          mkdir files
+          unzip -q build.zip -d files
+          find files -type f -exec sha256sum {} +
+          setup=$(find files -name Zengram-setup-x64-0.1.4.exe)
+          portable=$(find files -name Zengram-portable-x64-0.1.4.zip)
+          test -s "$setup"
+          test -s "$portable"
+          unzip -tq "$portable"
+          gh release create v0.1.4 --target 5707a3bfb735653f67dd2da5698681c16d13d455 --latest \
+            --title "Zengram 0.1.4" --notes-file notes.md \
+            "$setup" "$portable"
