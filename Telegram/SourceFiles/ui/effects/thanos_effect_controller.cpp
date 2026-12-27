@@ -285,7 +285,7 @@ bool ThanosEffectController::captureView(
 		topLevel,
 		QPoint(0, adjustedScreenTop + captureTop));
 	const auto geometry = QRect(globalPos, QSize(viewWidth, captureHeight));
-	const auto bubble = view->innerGeometry().translated(0, -captureTop);
+	const auto bubble = view->bubbleGeometry().translated(0, -captureTop);
 	if (Zengram::RuneCrumble(topLevel, item, geometry, paint)
 		|| Zengram::RainWash(topLevel, item, geometry, bubble, paint)) {
 		return true;

@@ -439,6 +439,34 @@ BubbleRounding BubbleRoundingForPiece(
 	return rounding;
 }
 
+void PaintBubbleShape(QPainter &p, SimpleBubble args) {
+	args.shadowed = false;
+	PaintSolidBubble(p, args);
+}
+
+QRegion BubbleCover(QRect geometry, BubbleRounding rounding) {
+	auto result = QRegion(geometry);
+	const auto bottom = geometry.y() + geometry.height();
+	const auto addTail = [&](const style::icon &tail, bool right) {
+		const auto left = right
+			? (geometry.x() + geometry.width())
+			: (geometry.x() - tail.width());
+		result += QRect(
+			left,
+			bottom - tail.height(),
+			tail.width(),
+			tail.height() + st::msgShadow);
+	};
+	if (rounding.bottomLeft == Corner::Tail) {
+		addTail(st::historyBubbleTailInLeft, false);
+	}
+	if (rounding.bottomRight == Corner::Tail) {
+		addTail(st::historyBubbleTailInRight, true);
+	}
+	result += QRect(geometry.x(), bottom, geometry.width(), st::msgShadow);
+	return result;
+}
+
 void PaintBubble(QPainter &p, const SimpleBubble &args) {
 	const auto &look = Zengram::Look::Current();
 	if (look.shadow > 0) {

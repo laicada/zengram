@@ -311,6 +311,11 @@ public:
 
 	QRect effectIconGeometry() const override;
 	QRect innerGeometry() const override;
+	QRect bubbleGeometry() const override;
+	void paintBubbleShape(
+		QPainter &p,
+		const PaintContext &context) const override;
+	QRegion bubbleCover() const override;
 	QPoint mediaTopLeft() const override;
 	[[nodiscard]] BottomRippleMask bottomRippleMask(int buttonHeight) const;
 

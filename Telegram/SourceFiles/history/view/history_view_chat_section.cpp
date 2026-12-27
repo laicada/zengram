@@ -4179,11 +4179,12 @@ QRect ChatWidget::rainArea() const {
 	return (!animatingShow() && !_scroll->isHidden()) ? _scroll->geometry() : QRect();
 }
 
-std::vector<QRect> ChatWidget::rainBubbles() {
-	auto result = _inner ? _inner->visibleBubbles() : std::vector<QRect>();
+std::vector<Zengram::RainBubble> ChatWidget::rainBubbles() {
+	auto result = _inner ? _inner->visibleBubbles() : std::vector<Zengram::RainBubble>();
 	const auto shift = _inner ? _inner->mapTo(this, QPoint()) : QPoint();
 	for (auto &bubble : result) {
-		bubble.translate(shift);
+		bubble.rect.translate(shift);
+		bubble.cover.translate(shift);
 	}
 	return result;
 }

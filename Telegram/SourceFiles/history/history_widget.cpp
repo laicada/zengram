@@ -5086,14 +5086,15 @@ QRect HistoryWidget::rainArea() const {
 	return (_list && !_showAnimation && !_scroll->isHidden()) ? _scroll->geometry() : QRect();
 }
 
-std::vector<QRect> HistoryWidget::rainBubbles() {
+std::vector<Zengram::RainBubble> HistoryWidget::rainBubbles() {
 	if (!_list || hasPendingResizedItems()) {
 		return {};
 	}
 	auto result = _list->visibleBubbles();
 	const auto shift = _list->mapTo(this, QPoint());
 	for (auto &bubble : result) {
-		bubble.translate(shift);
+		bubble.rect.translate(shift);
+		bubble.cover.translate(shift);
 	}
 	return result;
 }

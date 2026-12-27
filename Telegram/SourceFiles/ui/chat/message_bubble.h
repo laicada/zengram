@@ -135,6 +135,12 @@ struct BubbleWithGaps {
 	bool tillBottom);
 
 void PaintBubble(QPainter &p, const SimpleBubble &args);
+
+// Without the shadow and the additions of Zengram, not transparent.
+void PaintBubbleShape(QPainter &p, SimpleBubble args);
+
+// Everything that PaintBubble with these arguments can cover.
+[[nodiscard]] QRegion BubbleCover(QRect geometry, BubbleRounding rounding);
 void PaintBubble(QPainter &p, const ComplexBubble &args);
 void PaintBubble(QPainter &p, const BubbleWithGaps &args);
 

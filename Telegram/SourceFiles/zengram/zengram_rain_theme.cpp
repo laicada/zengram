@@ -37,7 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Zengram {
 namespace {
 
-constexpr auto kFrame = crl::time(33);
+constexpr auto kMinStep = crl::time(12); // Not more often on fast screens.
 constexpr auto kIdle = crl::time(500);
 constexpr auto kMaxStep = crl::time(100);
 constexpr auto kCoveredBelow = 14.; // Nothing falls into smaller gaps.
@@ -156,6 +156,12 @@ void UpdateAppearing() {
 	}
 }
 
+// Parts of a logical pixel would stay not repainted along the edges.
+[[nodiscard]] bool CanSkipCovered(not_null<QWidget*> widget) {
+	const auto ratio = widget->devicePixelRatioF();
+	return (ratio == int(ratio));
+}
+
 [[nodiscard]] std::vector<not_null<Rain*>> &Instances() {
 	static auto result = std::vector<not_null<Rain*>>();
 	return result;
@@ -170,7 +176,8 @@ Rain::Rain(
 : _parent(parent)
 , _controller(controller)
 , _delegate(std::move(delegate))
-, _timer([=] { tick(); }) {
+, _timer([=] { tick(); })
+, _animation([=] { tick(); }) {
 	Instances().push_back(this);
 	rpl::merge(
 		Look::RainThemeValue(),
@@ -188,16 +195,16 @@ Rain::~Rain() {
 }
 
 void Rain::wake() {
-	if (!_timer.isActive()) {
-		_interval = 0;
-		setInterval(kIdle);
+	if (!_animation.animating()) {
+		setIdle();
 	}
 }
 
-void Rain::setInterval(crl::time interval) {
-	if (_interval != interval) {
-		_interval = interval;
-		_timer.callEach(interval);
+void Rain::setIdle() {
+	_ticked = 0;
+	_animation.stop();
+	if (!_timer.isActive()) {
+		_timer.callEach(kIdle);
 	}
 }
 
@@ -278,25 +285,40 @@ std::optional<float64> Rain::voiceStrength() const {
 	return (loud < 0.08) ? 0.025 : (0.3 + 0.75 * loud);
 }
 
+QRegion Rain::coveredBy(const std::vector<RainBubble> &bubbles) const {
+	auto result = QRegion();
+	if (CanSkipCovered(_parent) && AppearingItems().items.empty()) {
+		for (const auto &bubble : bubbles) {
+			result += bubble.cover;
+		}
+	}
+	return result;
+}
+
 void Rain::tick() {
 	const auto now = crl::now();
 	const auto mode = ModeNow();
 	const auto area = _parent->isVisible() ? _delegate.area() : QRect();
 	if (area.isEmpty() || !_controller->widget()->isActive()) {
-		_ticked = 0;
-		setInterval(kIdle);
+		setIdle();
 		return;
 	} else if (mode == Mode::None && _field.empty()) {
 		if (!Look::RainTheme() && !RainEventGoing()) {
 			_field.clear();
+			_ticked = 0;
+			_animation.stop();
 			_timer.cancel();
 		} else {
-			// Animations can be turned on again.
-			setInterval(kIdle);
+			setIdle(); // Animations can be turned on again.
 		}
 		return;
+	} else if (_ticked && now - _ticked < kMinStep) {
+		return;
 	}
-	setInterval(kFrame);
+	_timer.cancel();
+	if (!_animation.animating()) {
+		_animation.start();
+	}
 	refreshChat();
 	watchTyping();
 
@@ -333,20 +355,30 @@ void Rain::tick() {
 			frame.pace = kCalmPace;
 		}
 	}
+	const auto bubbles = _delegate.bubbles();
 	if (!theme || Look::RainEffect(Look::Rain::Hits)) {
-		auto bubbles = std::vector<QRectF>();
-		for (const auto &bubble : _delegate.bubbles()) {
-			bubbles.push_back(bubble.translated(-area.topLeft()));
+		auto rects = std::vector<QRectF>();
+		rects.reserve(bubbles.size());
+		for (const auto &bubble : bubbles) {
+			rects.push_back(bubble.rect.translated(-area.topLeft()));
 		}
 		frame.edges = RainPaint::EdgesOf(
-			bubbles,
+			rects,
 			kCoveredBelow * frame.unit);
 	}
-	const auto passed = _ticked ? std::min(now - _ticked, kMaxStep) : kFrame;
+	const auto passed = _ticked ? std::min(now - _ticked, kMaxStep) : kMinStep;
 	_ticked = now;
 	_field.advance(frame, passed / 1000.);
 	const auto changed = area.united(std::exchange(_area, area));
-	_parent->update(fading ? _parent->rect() : changed);
+	const auto covered = coveredBy(bubbles);
+	if (fading) {
+		_covered = covered;
+		_parent->update();
+	} else {
+		// What is not covered anymore still has to be cleaned.
+		const auto was = std::exchange(_covered, covered);
+		_parent->update(QRegion(changed) - covered.intersected(was));
+	}
 }
 
 bool Rain::strikes(not_null<const HistoryItem*> item) {
@@ -386,8 +418,12 @@ void Rain::paint(QPainter &p, QRect clip) const {
 	if (visible.isEmpty() || _field.empty()) {
 		return;
 	}
+
+	// Bubbles aren't repainted with the rain, so their rounded corners should
+	// stay without it. They could have moved since the last step.
+	const auto covered = coveredBy(_delegate.bubbles());
 	p.save();
-	p.setClipRect(visible, Qt::IntersectClip);
+	p.setClipRegion(QRegion(visible) - covered, Qt::IntersectClip);
 	p.translate(_area.topLeft());
 	_field.paint(p, StreakColor());
 	p.restore();
@@ -476,44 +512,63 @@ bool PaintRainMessage(
 	if (progress >= 1. || visible.isEmpty()) {
 		return false;
 	}
-	const auto bubble = view->innerGeometry();
-	const auto radius = float64(Ui::BubbleRadiusLarge());
-	if (view->drawBubble() && !context.bubblesPattern) {
-		auto hq = PainterHighQualityEnabler(p);
-		p.setPen(Qt::NoPen);
-		p.setBrush(context.messageStyle()->msgBg);
-		p.drawRoundedRect(bubble, radius, radius);
+	const auto bubble = view->bubbleGeometry();
+	const auto unit = RuneUnit();
+	const auto ratio = style::DevicePixelRatio();
+	const auto border = int(std::ceil(8 * unit));
+	const auto around = bubble.marginsAdded(
+		{ border, border, border, border }).intersected(context.clip);
+	const auto shape = (view->unwrapped() || around.isEmpty())
+		? QImage()
+		: RainPaint::Layer(around.size(), ratio, [&](QPainter &q) {
+			q.translate(-around.topLeft());
+			view->paintBubbleShape(q, context);
+		});
+	if (!shape.isNull() && view->drawBubble() && !context.bubblesPattern) {
+		p.drawImage(around.topLeft(), shape);
 	}
 	if (const auto ink = RainPaint::InkOpacity(progress); ink > 0.) {
-		const auto ratio = style::DevicePixelRatio();
-		auto layer = QImage(
-			visible.size() * ratio,
-			QImage::Format_ARGB32_Premultiplied);
-		layer.setDevicePixelRatio(ratio);
-		layer.fill(Qt::transparent);
-		{
-			state.painting = true;
-			const auto guard = gsl::finally([&] { state.painting = false; });
-			auto q = QPainter(&layer);
-			q.translate(-visible.topLeft());
-			paint(q, context);
-		}
+		state.painting = true;
+		const auto guard = gsl::finally([&] { state.painting = false; });
+		const auto layer = RainPaint::Layer(
+			visible.size(),
+			ratio,
+			[&](QPainter &q) {
+				q.translate(-visible.topLeft());
+				paint(q, context);
+			});
 		const auto was = p.opacity();
 		p.setOpacity(was * ink);
 		p.drawImage(visible.topLeft(), layer);
 		p.setOpacity(was);
 	}
-	if (!view->unwrapped()) {
-		const auto half = st::lineWidth / 2.;
+	if (!shape.isNull()) {
 		RainPaint::PaintOutline(
 			p,
-			QRectF(bubble).adjusted(half, half, -half, -half),
-			radius,
+			shape,
+			around.topLeft(),
 			progress,
 			RuneColor(),
-			RuneUnit());
+			unit);
 	}
 	return true;
+}
+
+bool RainOnlyAround(
+		const QRegion &painted,
+		not_null<const HistoryView::Element*> view,
+		int top,
+		const Ui::ChatPaintContext &context) {
+	if (painted.rectCount() < 2
+		|| !Raining()
+		|| context.selected()
+		|| context.highlight.opacity > 0.
+		|| context.gestureHorizontal.visualTranslationFor(
+			view->data()->id.bare)) {
+		return false;
+	}
+	const auto cover = view->bubbleCover().translated(0, top);
+	return !cover.isEmpty() && !painted.intersects(cover);
 }
 
 bool RainWashes() {

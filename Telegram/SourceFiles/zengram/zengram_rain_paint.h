@@ -71,11 +71,30 @@ public:
 	[[nodiscard]] bool empty() const;
 
 private:
+	static constexpr auto kDepths = 12;
+	static constexpr auto kShifts = 4; // Parts of a pixel.
+
 	struct Drop {
 		float64 order = 0.; // Falls while it is less than the strength.
 		float64 depth = 0.;
 		QPointF tip;
 		bool breaks = false;
+	};
+	struct Streak {
+		QPointF tip;
+		int depth = 0; // Of kDepths.
+		float64 opacity = 0.;
+	};
+	// Every streak is one of these pictures, that is many times faster than
+	// soft lines.
+	struct Pictures {
+		QImage image;
+		std::array<QRect, kDepths> rects; // Of the first of kShifts.
+		QPoint tip; // From the left bottom corner of a rect.
+		QColor color;
+		float64 slant = 0.;
+		float64 length = 0.;
+		float64 scale = 0.;
 	};
 	struct Splash {
 		QPointF from;
@@ -118,6 +137,7 @@ private:
 		float64 wasY,
 		const std::vector<Edge> &edges);
 	void add(float64 opacity, QPointF from, QPointF to);
+	void preparePictures(const QColor &color, float64 scale) const;
 	void paintBolts(QPainter &p) const;
 	void paintWashes(QPainter &p, const QColor &color) const;
 
@@ -127,9 +147,12 @@ private:
 	bool _started = false;
 	float64 _strength = 0.;
 	float64 _slant = 0.;
+	float64 _length = 0.; // For all the streaks.
 	std::vector<Drop> _drops;
 	std::vector<Drop> _single;
+	std::vector<Streak> _streaks;
 	std::vector<Splash> _splashes;
+	mutable Pictures _pictures;
 	std::vector<Bolt> _bolts;
 	std::vector<Gust> _gusts;
 	std::vector<Wash> _washes;
@@ -157,10 +180,16 @@ void PaintStreak(
 
 // New messages: first the outline, then the text. The progress is 0..1.
 [[nodiscard]] float64 InkOpacity(float64 progress);
+[[nodiscard]] QImage Layer(
+	QSize size,
+	int ratio,
+	Fn<void(QPainter&)> paint);
+
+// Goes along the edge of any painted shape.
 void PaintOutline(
 	QPainter &p,
-	QRectF bubble,
-	float64 radius,
+	const QImage &shape,
+	QPoint position,
 	float64 progress,
 	const QColor &color,
 	float64 unit);

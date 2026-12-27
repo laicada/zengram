@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "base/timer.h"
+#include "ui/effects/animations.h"
 #include "zengram/zengram_rain_paint.h"
 
 class History;
@@ -32,6 +33,11 @@ class SessionController;
 
 namespace Zengram {
 
+struct RainBubble {
+	QRect rect;
+	QRegion cover; // Nothing to repaint there, can be empty.
+};
+
 // The rain on the background of one chat: always in the rain theme, in any
 // theme while the rain event goes.
 class Rain final {
@@ -39,7 +45,7 @@ public:
 	// All the rects are in the parent coordinates.
 	struct Delegate {
 		Fn<QRect()> area; // Of the messages. Empty while they are hidden.
-		Fn<std::vector<QRect>()> bubbles; // From the top to the bottom.
+		Fn<std::vector<RainBubble>()> bubbles; // From the top to the bottom.
 		Fn<History*()> history;
 		Fn<Ui::InputField*()> field;
 	};
@@ -64,7 +70,9 @@ private:
 
 	void wake();
 	void tick();
-	void setInterval(crl::time interval);
+	void setIdle();
+	[[nodiscard]] QRegion coveredBy(
+		const std::vector<RainBubble> &bubbles) const;
 	void watchTyping();
 	void addFirstDrops();
 	void refreshChat();
@@ -79,8 +87,9 @@ private:
 	RainPaint::Weather _weather;
 	History *_weatherFor = nullptr;
 	QRect _area;
-	base::Timer _timer;
-	crl::time _interval = 0;
+	QRegion _covered;
+	base::Timer _timer; // While there is nothing to show.
+	Ui::Animations::Basic _animation;
 	crl::time _ticked = 0;
 	crl::time _opened = 0;
 	crl::time _typed = 0;
@@ -113,6 +122,14 @@ void RainMessageAppears(not_null<HistoryItem*> item);
 	not_null<const HistoryView::Element*> view,
 	const Ui::ChatPaintContext &context,
 	Fn<void(QPainter&, const Ui::ChatPaintContext&)> paint);
+
+// The rain repaints only the background around messages, so that it is smooth
+// in chats where messages take long to paint. The top is of the view.
+[[nodiscard]] bool RainOnlyAround(
+	const QRegion &painted,
+	not_null<const HistoryView::Element*> view,
+	int top,
+	const Ui::ChatPaintContext &context);
 
 // Deleted messages are washed down behind the others. The geometry is in the
 // window coordinates and the bubble is inside of it.

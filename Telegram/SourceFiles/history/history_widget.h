@@ -547,7 +547,7 @@ private:
 	void newItemAdded(not_null<HistoryItem*> item);
 	[[nodiscard]] std::optional<QRect> zenRingBubble(FullMsgId itemId) const;
 	[[nodiscard]] QRect rainArea() const;
-	[[nodiscard]] std::vector<QRect> rainBubbles();
+	[[nodiscard]] std::vector<Zengram::RainBubble> rainBubbles();
 	void maybeMarkReactionsRead(not_null<HistoryItem*> item);
 
 	bool canSendFiles(not_null<const QMimeData*> data) const;

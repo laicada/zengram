@@ -138,6 +138,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_send.h"
 #include "zengram/zengram_links.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_rain_theme.h"
 #include "zengram/zengram_runes.h"
 #include "zengram/zengram_split_files.h"
 #include "zengram/zengram_voice_part.h"
@@ -1727,7 +1728,9 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
 				context.fullMessageSelected = selection.fullMessageSelected;
 				context.messageSelection = selection.messageSelection;
 				context.highlight = _widget->itemHighlight(item);
-				view->draw(p, context);
+				if (!Zengram::RainOnlyAround(e->region(), view, top, context)) {
+					view->draw(p, context);
+				}
 				processPainted(view, top, height);
 			}
 			top += height;
@@ -5999,8 +6002,8 @@ void HistoryInner::clearChooseReportReason() {
 	_chooseForReportReason = std::nullopt;
 }
 
-std::vector<QRect> HistoryInner::visibleBubbles() {
-	auto result = std::vector<QRect>();
+std::vector<Zengram::RainBubble> HistoryInner::visibleBubbles() {
+	auto result = std::vector<Zengram::RainBubble>();
 	enumerateItems<EnumItemsDirection::TopToBottom>([&](
 			not_null<Element*> view,
 			int itemtop,
@@ -6008,7 +6011,10 @@ std::vector<QRect> HistoryInner::visibleBubbles() {
 		if (!view->data()->isService()
 			&& !view->unwrapped()
 			&& !view->isHiddenByGroup()) {
-			result.push_back(view->innerGeometry().translated(0, itemtop));
+			result.push_back({
+				view->bubbleGeometry().translated(0, itemtop),
+				view->bubbleCover().translated(0, itemtop),
+			});
 		}
 		return true;
 	});

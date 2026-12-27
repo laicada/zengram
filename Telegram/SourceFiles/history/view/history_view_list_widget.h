@@ -42,6 +42,10 @@ namespace Main {
 class Session;
 } // namespace Main
 
+namespace Zengram {
+struct RainBubble;
+} // namespace Zengram
+
 namespace Ui {
 class Show;
 class PopupMenu;
@@ -387,7 +391,7 @@ public:
 	Element *viewByPosition(Data::MessagePosition position) const;
 	std::optional<int> scrollTopForView(not_null<Element*> view) const;
 	[[nodiscard]] std::optional<QRect> bubbleGeometry(FullMsgId itemId) const;
-	[[nodiscard]] std::vector<QRect> visibleBubbles(); // From the top.
+	[[nodiscard]] std::vector<Zengram::RainBubble> visibleBubbles();
 	[[nodiscard]] bool animatedScrolling() const;
 	bool isAbovePosition(Data::MessagePosition position) const;
 	bool isBelowPosition(Data::MessagePosition position) const;

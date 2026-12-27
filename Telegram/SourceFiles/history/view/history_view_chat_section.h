@@ -369,7 +369,7 @@ private:
 	void setupSendingLanding();
 	[[nodiscard]] std::optional<QRect> zenRingBubble(FullMsgId itemId) const;
 	[[nodiscard]] QRect rainArea() const;
-	[[nodiscard]] std::vector<QRect> rainBubbles();
+	[[nodiscard]] std::vector<Zengram::RainBubble> rainBubbles();
 	[[nodiscard]] Ui::InputField *rainField() const;
 	[[nodiscard]] bool showsNewItem(not_null<HistoryItem*> item) const;
 	[[nodiscard]] bool showsSendingItem(not_null<HistoryItem*> item) const;

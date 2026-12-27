@@ -747,6 +747,16 @@ public:
 	[[nodiscard]] virtual QRect effectIconGeometry() const;
 	[[nodiscard]] virtual QRect countGeometry() const = 0;
 	[[nodiscard]] virtual QRect innerGeometry() const = 0;
+
+	// The whole bubble or the media without it.
+	[[nodiscard]] virtual QRect bubbleGeometry() const;
+	virtual void paintBubbleShape(
+		QPainter &p,
+		const PaintContext &context) const;
+
+	// The part that is painted over completely if there is nothing to paint
+	// outside of it, otherwise empty.
+	[[nodiscard]] virtual QRegion bubbleCover() const;
 	[[nodiscard]] virtual QPoint mediaTopLeft() const;
 
 	void customEmojiRepaint();

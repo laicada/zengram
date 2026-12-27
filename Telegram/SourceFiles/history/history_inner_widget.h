@@ -80,6 +80,10 @@ namespace Window {
 class SessionController;
 } // namespace Window
 
+namespace Zengram {
+struct RainBubble;
+} // namespace Zengram
+
 namespace Ui {
 class ChatTheme;
 class ChatStyle;
@@ -277,7 +281,7 @@ public:
 	[[nodiscard]] int itemTop(const HistoryItem *item) const;
 	[[nodiscard]] int itemTop(const Element *view) const;
 	[[nodiscard]] Element *viewByItem(const HistoryItem *item) const;
-	[[nodiscard]] std::vector<QRect> visibleBubbles(); // From the top.
+	[[nodiscard]] std::vector<Zengram::RainBubble> visibleBubbles();
 	bool scrollToElementLocalY(
 		not_null<const Element*> view,
 		int localTop);

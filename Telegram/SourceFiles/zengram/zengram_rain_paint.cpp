@@ -16,11 +16,14 @@ namespace {
 constexpr auto kMargin = 60.;
 constexpr auto kAreaPerDrop = 720.;
 constexpr auto kMaxDrops = 1800;
-constexpr auto kMaxSplashes = 90;
+constexpr auto kMaxSplashes = 160;
 constexpr auto kThinBelow = 2.1;
 constexpr auto kMaxOpacity = 0.62;
-constexpr auto kBreakShare = 0.55;
-constexpr auto kBreakNear = 0.3;
+constexpr auto kBreakShare = 0.75;
+constexpr auto kBreakNear = 0.2;
+constexpr auto kSoftFrom = 0.55;
+constexpr auto kSoftWidth = 3.;
+constexpr auto kSoftOpacity = 0.26;
 constexpr auto kGustRise = 0.22;
 constexpr auto kGustFade = 0.55;
 constexpr auto kGustLives = 3.5;
@@ -65,6 +68,42 @@ constexpr auto kWashColumn = 3.;
 		: (passed < 0.2)
 		? (0.6 + (passed - 0.13) * 4.)
 		: (0.88 * std::exp(-(passed - 0.2) / 0.42));
+}
+
+[[nodiscard]] float64 StreakLength(float64 depth) {
+	return 12. + depth * depth * 38.;
+}
+
+[[nodiscard]] float64 StreakOpacity(float64 depth) {
+	return 0.065 + std::pow(depth, 1.6) * 0.34;
+}
+
+// It appears from nothing, is the brightest near the tip and melts there.
+void PaintSoftStreak(
+		QPainter &p,
+		QPointF tip,
+		QPointF tail,
+		float64 depth,
+		float64 scale,
+		const QColor &color) {
+	const auto opacity = StreakOpacity(depth);
+	const auto draw = [&](float64 width, float64 bright) {
+		auto gradient = QLinearGradient(tip + tail, tip);
+		gradient.setColorAt(0., WithOpacity(color, 0.));
+		gradient.setColorAt(0.45, WithOpacity(color, 0.45 * bright));
+		gradient.setColorAt(0.85, WithOpacity(color, bright));
+		gradient.setColorAt(1., WithOpacity(color, 0.4 * bright));
+		p.setPen(QPen(
+			QBrush(gradient),
+			width * scale,
+			Qt::SolidLine,
+			Qt::RoundCap));
+		p.drawLine(tip + tail, tip);
+	};
+	if (depth > kSoftFrom) {
+		draw(kSoftWidth, opacity * kSoftOpacity);
+	}
+	draw(0.9 + depth * 0.6, opacity);
 }
 
 [[nodiscard]] QPolygonF Jagged(QPointF from, QPointF till, float64 shift) {
@@ -263,7 +302,7 @@ bool Field::breakDrop(
 				&& x < edge.coveredRight)) {
 			continue;
 		}
-		const auto count = (drop.depth > 0.7) ? 3 : 2;
+		const auto count = (drop.depth > 0.6) ? 4 : 3;
 		for (auto i = 0; i != count; ++i) {
 			if (int(_splashes.size()) >= kMaxSplashes) {
 				break;
@@ -271,10 +310,10 @@ bool Field::breakDrop(
 			_splashes.push_back({
 				.from = QPointF(x, edge.top - _unit),
 				.speed = QPointF(
-					Random(-34., 34.) - _slant * 30.,
-					-Random(26., 58.)) * _unit,
-				.opacity = 0.45 + drop.depth * 0.5,
-				.lives = Random(0.22, 0.38),
+					Random(-40., 40.) - _slant * 30.,
+					-Random(30., 72.)) * _unit,
+				.opacity = 0.4 + drop.depth * 0.6,
+				.lives = Random(0.32, 0.55),
 			});
 		}
 		return true;
@@ -296,6 +335,7 @@ void Field::advance(const Frame &frame, float64 seconds) {
 	for (auto &lines : _lines) {
 		lines.clear();
 	}
+	_streaks.clear();
 	if (_size.isEmpty()) {
 		return;
 	}
@@ -332,11 +372,12 @@ void Field::advance(const Frame &frame, float64 seconds) {
 		* (1. + gust * 0.35)
 		* _unit;
 	const auto strength = std::pow(_strength, 1.05) * _weather.density;
+	_length = _weather.length * (0.75 + 0.4 * _strength);
 	const auto process = [&](Drop &drop, bool single) {
 		const auto shown = single
 			? 1.
 			: std::clamp((strength - drop.order) * 50., 0., 1.);
-		const auto path = (105. + drop.depth * 250.) * fast * seconds;
+		const auto path = (95. + drop.depth * 225.) * fast * seconds;
 		const auto wasY = drop.tip.y();
 		drop.tip += QPointF(-_slant * path, path);
 		if (!single) {
@@ -346,10 +387,7 @@ void Field::advance(const Frame &frame, float64 seconds) {
 				drop.tip.rx() -= span;
 			}
 		}
-		const auto length = (9. + drop.depth * drop.depth * 30.)
-			* _weather.length
-			* (0.75 + 0.4 * _strength)
-			* _unit;
+		const auto length = StreakLength(drop.depth) * _length * _unit;
 		if (drop.tip.y() - length > _size.height()) {
 			return false;
 		} else if (shown > 0.3
@@ -358,13 +396,11 @@ void Field::advance(const Frame &frame, float64 seconds) {
 			&& breakDrop(drop, wasY, frame.edges)) {
 			return false;
 		} else if (shown > 0.) {
-			const auto opacity = single
-				? 0.55
-				: (0.065 + std::pow(drop.depth, 1.6) * 0.33) * shown;
-			const auto tail = QPointF(_slant * length, -length);
-			const auto middle = drop.tip + tail / 2.;
-			add(opacity * 0.45, drop.tip + tail, middle);
-			add(opacity, middle, drop.tip);
+			_streaks.push_back({
+				.tip = drop.tip,
+				.depth = std::min(int(drop.depth * kDepths), kDepths - 1),
+				.opacity = shown,
+			});
 		}
 		return true;
 	};
@@ -390,7 +426,7 @@ void Field::advance(const Frame &frame, float64 seconds) {
 		add(
 			splash.opacity * (1. - t / splash.lives),
 			from,
-			from + speed * 0.035);
+			from + speed * 0.045);
 	}
 	_splashes.erase(ranges::remove_if(_splashes, [](const Splash &splash) {
 		return splash.passed >= splash.lives;
@@ -411,6 +447,64 @@ void Field::advance(const Frame &frame, float64 seconds) {
 	}), end(_washes));
 }
 
+void Field::preparePictures(const QColor &color, float64 scale) const {
+	auto &pictures = _pictures;
+	if (!pictures.image.isNull()
+		&& pictures.color == color
+		&& pictures.scale == scale
+		&& std::abs(pictures.slant - _slant) < 0.004
+		&& std::abs(pictures.length - _length) < 0.02) {
+		return;
+	}
+	pictures.color = color;
+	pictures.scale = scale;
+	pictures.slant = _slant;
+	pictures.length = _length;
+
+	const auto border = int(std::ceil(2. * scale)) + 1;
+	const auto depth = [](int index) {
+		return (index + 0.5) / kDepths;
+	};
+	const auto tail = [&](int index) {
+		const auto length = StreakLength(depth(index)) * _length * scale;
+		return QPointF(_slant * length, -length);
+	};
+	const auto longest = tail(kDepths - 1);
+	const auto width = int(std::ceil(std::abs(longest.x()))) + 2 * border + 1;
+	auto top = 0;
+	for (auto i = 0; i != kDepths; ++i) {
+		const auto height = int(std::ceil(-tail(i).y())) + 2 * border;
+		pictures.rects[i] = QRect(0, top, width, height);
+		top += height;
+	}
+	pictures.tip = QPoint(
+		border + int(std::ceil(std::max(-longest.x(), 0.))),
+		border);
+	const auto size = QSize(width * kShifts, top);
+	if (pictures.image.size() != size) {
+		pictures.image = QImage(size, QImage::Format_ARGB32_Premultiplied);
+	}
+	pictures.image.fill(Qt::transparent);
+	auto p = QPainter(&pictures.image);
+	p.setRenderHint(QPainter::Antialiasing);
+	for (auto i = 0; i != kDepths; ++i) {
+		const auto &rect = pictures.rects[i];
+		for (auto shift = 0; shift != kShifts; ++shift) {
+			PaintSoftStreak(
+				p,
+				QPointF(
+					shift * width
+						+ pictures.tip.x()
+						+ (shift + 0.5) / kShifts,
+					rect.top() + rect.height() - pictures.tip.y()),
+				tail(i),
+				depth(i),
+				scale,
+				color);
+		}
+	}
+}
+
 void Field::paint(QPainter &p, const QColor &color) const {
 	if (_size.isEmpty()) {
 		return;
@@ -424,7 +518,34 @@ void Field::paint(QPainter &p, const QColor &color) const {
 	// thin lines on large scales become brighter instead of wider.
 	const auto ratio = p.device()->devicePixelRatioF();
 	auto scaled = std::vector<QLineF>();
+	const auto draw = [&](const std::vector<QLineF> &lines) {
+		scaled.clear();
+		scaled.reserve(lines.size());
+		for (const auto &line : lines) {
+			scaled.emplace_back(line.p1() * ratio, line.p2() * ratio);
+		}
+		p.drawLines(scaled.data(), int(scaled.size()));
+	};
 	p.scale(1. / ratio, 1. / ratio);
+	if (!_streaks.empty()) {
+		preparePictures(color, ratio * _unit);
+		const auto &pictures = _pictures;
+		for (const auto &streak : _streaks) {
+			const auto x = streak.tip.x() * ratio;
+			const auto y = int(std::lround(streak.tip.y() * ratio));
+			const auto left = int(std::floor(x));
+			const auto shift = std::min(int((x - left) * kShifts), kShifts - 1);
+			const auto &rect = pictures.rects[streak.depth];
+			p.setOpacity(streak.opacity);
+			p.drawImage(
+				QPoint(
+					left - pictures.tip.x(),
+					y - rect.height() + pictures.tip.y()),
+				pictures.image,
+				rect.translated(shift * rect.width(), 0));
+		}
+		p.setOpacity(1.);
+	}
 	for (auto i = 0; i != kShades; ++i) {
 		const auto &lines = _lines[i];
 		if (lines.empty()) {
@@ -440,12 +561,7 @@ void Field::paint(QPainter &p, const QColor &color) const {
 			thin ? std::min(width, 1.) : width,
 			Qt::SolidLine,
 			Qt::FlatCap));
-		scaled.clear();
-		scaled.reserve(lines.size());
-		for (const auto &line : lines) {
-			scaled.emplace_back(line.p1() * ratio, line.p2() * ratio);
-		}
-		p.drawLines(scaled.data(), int(scaled.size()));
+		draw(lines);
 	}
 	p.scale(ratio, ratio);
 	paintWashes(p, color);
@@ -593,10 +709,19 @@ float64 InkOpacity(float64 progress) {
 	return std::clamp((progress - 0.3) / 0.55, 0., 1.);
 }
 
+QImage Layer(QSize size, int ratio, Fn<void(QPainter&)> paint) {
+	auto result = QImage(size * ratio, QImage::Format_ARGB32_Premultiplied);
+	result.setDevicePixelRatio(ratio);
+	result.fill(Qt::transparent);
+	auto p = QPainter(&result);
+	paint(p);
+	return result;
+}
+
 void PaintOutline(
 		QPainter &p,
-		QRectF bubble,
-		float64 radius,
+		const QImage &shape,
+		QPoint position,
 		float64 progress,
 		const QColor &color,
 		float64 unit) {
@@ -606,17 +731,37 @@ void PaintOutline(
 	if (light <= 0.) {
 		return;
 	}
-	p.save();
-	p.setRenderHint(QPainter::Antialiasing);
-	p.setBrush(Qt::NoBrush);
-	const auto draw = [&](float64 width, float64 opacity) {
-		p.setPen(QPen(WithOpacity(color, opacity * light), width * unit));
-		p.drawRoundedRect(bubble, radius, radius);
-	};
-	draw(6., 0.07);
-	draw(3.5, 0.12);
-	draw(1.4, 0.95);
-	p.restore();
+	const auto ratio = int(shape.devicePixelRatio());
+	const auto size = shape.size() / ratio;
+	const auto tinted = Layer(size, ratio, [&](QPainter &q) {
+		q.drawImage(0, 0, shape);
+		q.setCompositionMode(QPainter::CompositionMode_SourceIn);
+		q.fillRect(QRect(QPoint(), size), color);
+	});
+
+	// The shape moved to all sides, without the shape itself.
+	const auto ring = Layer(size, ratio, [&](QPainter &q) {
+		const auto draw = [&](float64 radius, float64 opacity) {
+			constexpr auto kSides = 16;
+			q.setOpacity(opacity);
+			for (auto i = 0; i != kSides; ++i) {
+				const auto angle = 2. * M_PI * i / kSides;
+				q.drawImage(
+					QPointF(std::cos(angle), std::sin(angle)) * radius * unit,
+					tinted);
+			}
+		};
+		q.setRenderHint(QPainter::SmoothPixmapTransform);
+		draw(2.6, 0.05);
+		draw(1.3, 1.);
+		q.setOpacity(1.);
+		q.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+		q.drawImage(0, 0, shape);
+	});
+	const auto was = p.opacity();
+	p.setOpacity(was * light * 0.95);
+	p.drawImage(position, ring);
+	p.setOpacity(was);
 }
 
 } // namespace Zengram::RainPaint

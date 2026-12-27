@@ -6734,6 +6734,62 @@ QRect Message::innerGeometry() const {
 	return result;
 }
 
+QRect Message::bubbleGeometry() const {
+	auto result = countGeometry();
+	if (_reactions && !embedReactionsInBubble()) {
+		result.setHeight(result.height()
+			- st::mediaInBubbleSkip
+			- _reactions->height());
+	}
+	if (const auto keyboard = inlineReplyKeyboard()) {
+		result.setHeight(result.height()
+			- st::msgBotKbButton.margin
+			- keyboard->naturalHeight());
+	}
+	return result;
+}
+
+void Message::paintBubbleShape(
+		QPainter &p,
+		const PaintContext &context) const {
+	auto rounding = countBubbleRounding();
+	if (!drawBubble()) {
+		for (auto i = 0; i != 4; ++i) {
+			if (rounding[i] == Ui::BubbleCornerRounding::Tail) {
+				rounding[i] = Ui::BubbleCornerRounding::Large;
+			}
+		}
+	}
+	Ui::PaintBubbleShape(p, Ui::SimpleBubble{
+		.st = context.st,
+		.geometry = bubbleGeometry(),
+		.outerWidth = width(),
+		.outbg = context.outbg,
+		.rounding = rounding,
+	});
+}
+
+QRegion Message::bubbleCover() const {
+	const auto &look = Zengram::Look::Current();
+	if (!drawBubble()
+		|| isHiddenByGroup()
+		|| (_reactions && !embedReactionsInBubble())
+		|| inlineReplyKeyboard()
+		|| Has<UnreadBar>()
+		|| Has<ServicePreMessage>()
+		|| rightActionSize().has_value()
+		|| delegate()->elementInSelectionMode(this).progress > 0.
+		|| look.opacity < 100
+		|| look.shadow > 0
+		|| look.outline
+		|| Zengram::Look::ZenEffect(Zengram::Look::Zen::Glow)
+		|| (st::msgInBg->c.alpha() < 255)
+		|| (st::msgOutBg->c.alpha() < 255)) {
+		return QRegion();
+	}
+	return Ui::BubbleCover(bubbleGeometry(), countBubbleRounding());
+}
+
 QPoint Message::mediaTopLeft() const {
 	return _lastMediaPosition;
 }

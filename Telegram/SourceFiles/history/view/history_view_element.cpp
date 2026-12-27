@@ -2935,6 +2935,19 @@ bool Element::hasBubble() const {
 	return false;
 }
 
+QRect Element::bubbleGeometry() const {
+	return innerGeometry();
+}
+
+void Element::paintBubbleShape(
+		QPainter &p,
+		const PaintContext &context) const {
+}
+
+QRegion Element::bubbleCover() const {
+	return QRegion();
+}
+
 bool Element::unwrapped() const {
 	return true;
 }
