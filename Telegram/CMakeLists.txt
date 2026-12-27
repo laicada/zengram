@@ -3002,6 +3002,10 @@ PRIVATE
     zengram/zengram_read_delay.h
     zengram/zengram_read_plan.cpp
     zengram/zengram_read_plan.h
+    zengram/zengram_rune_awakening.cpp
+    zengram/zengram_rune_awakening.h
+    zengram/zengram_rune_theme.cpp
+    zengram/zengram_rune_theme.h
     zengram/zengram_runes.cpp
     zengram/zengram_runes.h
     zengram/zengram_runes_codec.cpp

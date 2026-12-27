@@ -126,6 +126,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_details.h"
 
 #include "styles/style_boxes.h"
@@ -4193,7 +4194,21 @@ void ChatWidget::setupSendingLanding() {
 		return showsNewItem(item);
 	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
 		_zenRings.start(item);
+		Zengram::RuneMessageAppears(
+			item,
+			(item->showNotification()
+				&& controller()->widget()->markingAsRead()));
 	}, lifetime());
+	Zengram::RuneChatOpened(_history);
+	Zengram::SetupRuneFlights(
+		this,
+		[=] {
+			return _composeControls->isEditingMessage()
+				? nullptr
+				: _history.get();
+		},
+		[=] { return _composeControls->fieldForMention(); },
+		[=](TextWithTags text) { _composeControls->setText(text); });
 }
 
 bool ChatWidget::showsSendingItem(not_null<HistoryItem*> item) const {

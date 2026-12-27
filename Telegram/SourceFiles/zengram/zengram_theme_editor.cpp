@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_palette.h"
+#include "zengram/zengram_rune_awakening.h"
 #include "zengram/zengram_settings.h"
 
 #include "styles/style_boxes.h"
@@ -61,6 +62,7 @@ enum class Tab {
 	View,
 	Background,
 	Zen,
+	Runes, // Only while the rune theme is on.
 };
 
 enum class ZenBackground {
@@ -80,6 +82,7 @@ struct Preset {
 		{ "ZEN", "ZEN", EmbeddedType::Zen },
 		{ "ZEN Obsidian", "ZEN Обсидиан", EmbeddedType::ZenObsidian },
 		{ "ZEN Depth", "ZEN Глубина", EmbeddedType::ZenDepth },
+		{ "Runes", "Руны", EmbeddedType::Runes },
 		{ "Zengram black", "Чёрная Zengram", std::nullopt },
 		{ "Telegram night", "Ночная Telegram", EmbeddedType::Night },
 		{ "Telegram day", "Дневная Telegram", EmbeddedType::Default },
@@ -109,6 +112,11 @@ private:
 	void fillView(not_null<Ui::VerticalLayout*> container);
 	void fillBackground(not_null<Ui::VerticalLayout*> container);
 	void fillZen(not_null<Ui::VerticalLayout*> container);
+	void fillRunes(not_null<Ui::VerticalLayout*> container);
+
+	void refreshTabs(bool runes);
+	void addRuneGlow(not_null<Ui::VerticalLayout*> container);
+	void changeRuneGlow(Window::Theme::RuneGlow glow);
 
 	void addZenBackground(not_null<Ui::VerticalLayout*> container);
 	void addColor(
@@ -189,13 +197,7 @@ Editor::Editor(QWidget*, not_null<Window::Controller*> window)
 	});
 	_close->show(anim::type::instant);
 
-	_tabs->setSections({
-		Tr("Colors", "Цвета"),
-		Tr("Messages", "Сообщения"),
-		Tr("View", "Вид"),
-		Tr("Chat", "Фон"),
-		u"ZEN"_q,
-	});
+	refreshTabs(Look::RuneTheme());
 	_tabs->sectionActivated(
 	) | rpl::on_next([=](int index) {
 		showTab(Tab(index));
@@ -205,8 +207,36 @@ Editor::Editor(QWidget*, not_null<Window::Controller*> window)
 		save();
 	});
 
+	Look::RuneThemeValue() | rpl::skip(1) | rpl::on_next([=] {
+		// The tab can be hidden by one of its own buttons.
+		crl::on_main(this, [=] {
+			const auto runes = Look::RuneTheme();
+			if (!runes && (Tab(_tabs->activeSection()) == Tab::Runes)) {
+				_tabs->setActiveSectionFast(int(Tab::Colors));
+			}
+			refreshTabs(runes);
+		});
+	}, lifetime());
+
 	showTab(Tab::Colors);
 	resizeToWidth(st::windowMinWidth);
+}
+
+void Editor::refreshTabs(bool runes) {
+	auto sections = std::vector<QString>{
+		Tr("Colors", "Цвета"),
+		Tr("Messages", "Сообщения"),
+		Tr("View", "Вид"),
+		Tr("Chat", "Фон"),
+		u"ZEN"_q,
+	};
+	if (runes) {
+		sections.push_back(Tr("Runes", "Руны"));
+	}
+	_tabs->setSections(sections);
+	if (width() > 0) {
+		updateControlsGeometry();
+	}
 }
 
 void Editor::rebase() {
@@ -225,6 +255,7 @@ void Editor::showTab(Tab tab) {
 	case Tab::View: fillView(raw); break;
 	case Tab::Background: fillBackground(raw); break;
 	case Tab::Zen: fillZen(raw); break;
+	case Tab::Runes: fillRunes(raw); break;
 	}
 	Ui::AddSkip(raw);
 	_inner = _scroll->setOwnedWidget(std::move(content));
@@ -489,6 +520,166 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 		"В темах ZEN первый переключатель не нужен.")));
 }
 
+void Editor::fillRunes(not_null<Ui::VerticalLayout*> container) {
+	const auto divider = [&] {
+		Ui::AddSkip(container);
+		Ui::AddDivider(container);
+		Ui::AddSkip(container);
+	};
+	const auto title = [&](const QString &text) {
+		Ui::AddSubsectionTitle(container, rpl::single(text));
+	};
+	Ui::AddSkip(container);
+	title(Tr("Glow", "Свечение"));
+	addRuneGlow(container);
+	divider();
+	title(Tr("Chat background", "Фон чата"));
+	addToggle(
+		container,
+		Tr("Glowing runes", "Светящиеся руны"),
+		&Values::runeField);
+	addSlider(
+		container,
+		Tr("Brightness of the runes", "Яркость рун"),
+		25,
+		300,
+		25,
+		Look::Current().runeFieldLight,
+		u"%"_q,
+		[](Values &values, int value) { values.runeFieldLight = value; });
+	addToggle(
+		container,
+		Tr("Light from a new message", "Свет от нового сообщения"),
+		&Values::runeWave);
+	addToggle(
+		container,
+		Tr("Breathing after a minute of rest", "Дыхание через минуту покоя"),
+		&Values::runeBreathing);
+	divider();
+	title(Tr("Messages", "Сообщения"));
+	addToggle(
+		container,
+		Tr("New messages appear from runes", "Новые сообщения из рун"),
+		&Values::runeMessages);
+	addToggle(
+		container,
+		Tr("Deleting, editing and undo", "Удаление, правка и отмена"),
+		&Values::runeEvents);
+	addToggle(
+		container,
+		Tr("Chats open from runes", "Чаты открываются из рун"),
+		&Values::runeOpening);
+	addToggle(
+		container,
+		Tr("Typed letters start as runes", "Буквы при наборе из рун"),
+		&Values::runeTyping);
+	addToggle(
+		container,
+		Tr("Voice messages in runes", "Голосовые из рун"),
+		&Values::runeVoice);
+	divider();
+	title(Tr("Interface", "Интерфейс"));
+	addToggle(
+		container,
+		Tr("Runes instead of \"typing\"", "Руны вместо «печатает»"),
+		&Values::runeStatus);
+	addToggle(
+		container,
+		Tr("Rune frames of counters", "Рунные рамки счётчиков"),
+		&Values::runeBadges);
+	addToggle(
+		container,
+		Tr("Chat seal", "Печать чата"),
+		&Values::runeSeal);
+	addToggle(
+		container,
+		Tr("Sounds", "Звуки"),
+		&Values::runeSound);
+	Ui::AddSkip(container);
+	Ui::AddDividerText(container, rpl::single(Tr(
+		"The seal stands in the top bar of one-to-one chats "
+		"and lights up when the rune lock is closed.",
+		"Печать стоит в шапке личного чата "
+		"и загорается, когда закрыт рунный замок.")));
+	Ui::AddSkip(container);
+	addButton(
+		container,
+		Tr("Show the awakening again", "Показать пробуждение ещё раз"),
+		[=] { ShowRuneAwakening(_window); });
+}
+
+void Editor::addRuneGlow(not_null<Ui::VerticalLayout*> container) {
+	using Window::Theme::RuneGlow;
+	const auto now = st::windowActiveTextFg->c.hsvHue();
+	const auto close = [&](RuneGlow glow) {
+		return std::abs(now - Window::Theme::RuneGlowAccent(glow).hsvHue())
+			< 8;
+	};
+	const auto group = std::make_shared<Ui::RadioenumGroup<RuneGlow>>(
+		close(RuneGlow::Ice)
+			? RuneGlow::Ice
+			: close(RuneGlow::Embers)
+			? RuneGlow::Embers
+			: close(RuneGlow::Aurora)
+			? RuneGlow::Aurora
+			: RuneGlow(-1)); // Own color.
+	const auto add = [&](RuneGlow value, const QString &title) {
+		container->add(
+			object_ptr<Ui::Radioenum<RuneGlow>>(
+				container,
+				group,
+				value,
+				title,
+				st::settingsSendType),
+			st::settingsSendTypePadding);
+	};
+	add(RuneGlow::Ice, Tr("Ice", "Лёд"));
+	add(RuneGlow::Embers, Tr("Embers", "Угли"));
+	add(RuneGlow::Aurora, Tr("Aurora", "Сияние"));
+	group->setChangedCallback([=](RuneGlow value) {
+		changeRuneGlow(value);
+	});
+	Ui::AddSkip(container);
+}
+
+void Editor::changeRuneGlow(Window::Theme::RuneGlow glow) {
+	using namespace Window::Theme;
+	const auto accent = RuneGlowAccent(glow);
+	const auto list = EmbeddedThemes();
+	const auto i = ranges::find(
+		list,
+		EmbeddedType::Runes,
+		&EmbeddedScheme::type);
+	if (i == end(list)) {
+		return;
+	}
+	const auto path = Background()->themeObject().pathAbsolute;
+	if (path == i->path && !_paletteDirty) {
+		auto &settings = Core::App().settings();
+		settings.setSystemAccentColorEnabled(false);
+		settings.themesAccentColors().set(EmbeddedType::Runes, accent);
+		Local::writeSettings();
+
+		ApplyDefaultWithPath(i->path);
+		KeepApplied();
+		rebase();
+		_savedPalette = style::main_palette::save();
+		_savedLook.runeTheme = Look::Current().runeTheme;
+		return;
+	}
+	// The theme has own colors, keep them and take only the glow.
+	const auto glowing = PrepareEmbeddedPalette(EmbeddedType::Runes, accent);
+	for (const auto role : {
+		Palette::Role::Accent,
+		Palette::Role::Link,
+		Palette::Role::OutBg,
+		Palette::Role::Online,
+		Palette::Role::Unread,
+	}) {
+		changeRole(role, Palette::Read(*glowing, role));
+	}
+}
+
 void Editor::addZenBackground(not_null<Ui::VerticalLayout*> container) {
 	const auto &look = Look::Current();
 	const auto group = std::make_shared<Ui::RadioenumGroup<ZenBackground>>(
@@ -741,12 +932,15 @@ void Editor::applyPreset(const Preset &preset) {
 	rebase();
 	_savedPalette = style::main_palette::save();
 	_paletteDirty = false;
+	_savedLook.runeTheme = Look::Current().runeTheme;
 }
 
 QByteArray Editor::pack() const {
+	auto look = Look::Current();
+	look.runeTheme = Look::RuneTheme();
 	return Window::Theme::CollectForExport(
 		Palette::Content(*style::main_palette::get()),
-		Look::Serialize(Look::Current()));
+		Look::Serialize(look));
 }
 
 void Editor::save() {

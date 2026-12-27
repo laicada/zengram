@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/unread_badge_paint.h"
 
+#include "zengram/zengram_rune_paint.h"
+
 #include "ui/ui_utility.h"
 
 #include "styles/style_dialogs.h"
@@ -134,7 +136,34 @@ void PaintUnreadBadge(QPainter &p, const QRect &rect, const UnreadBadgeStyle &st
 	p.drawPixmap(rect.x() + sizehalf + bar, rect.y(), badgeData->right[index]);
 }
 
+[[nodiscard]] bool &RuneBadges() {
+	static auto result = false;
+	return result;
+}
+
+[[nodiscard]] int BadgeWidth(int textWidth, const UnreadBadgeStyle &st) {
+	const auto result = std::max(textWidth + 2 * st.padding, st.size);
+	return (RuneBadges() && textWidth > 0)
+		? std::max(
+			result,
+			textWidth + int(base::SafeRound(
+				2 * Zengram::RunePaint::FrameExtraWidth(st.size))))
+		: result;
+}
+
+[[nodiscard]] QColor RuneBadgeColor(const UnreadBadgeStyle &st) {
+	return (st.active
+		? st::dialogsTextFgActive
+		: st.muted
+		? st::windowSubTextFg
+		: st::windowActiveTextFg)->c;
+}
+
 } // namespace
+
+void SetRuneBadges(bool enabled) {
+	RuneBadges() = enabled;
+}
 
 UnreadBadgeStyle::UnreadBadgeStyle()
 : size(st::dialogsUnreadHeight)
@@ -150,7 +179,7 @@ QSize CountUnreadBadgeSize(
 	const auto unreadRectHeight = st.size;
 	const auto unreadWidth = st.font->width(text);
 	return {
-		std::max(unreadWidth + 2 * st.padding, unreadRectHeight),
+		BadgeWidth(unreadWidth, st),
 		unreadRectHeight,
 	};
 }
@@ -165,9 +194,7 @@ QRect PaintUnreadBadge(
 	const auto text = ComputeUnreadBadgeText(unreadCount, allowDigits);
 	const auto unreadRectHeight = st.size;
 	const auto unreadWidth = st.font->width(text);
-	const auto unreadRectWidth = std::max(
-		unreadWidth + 2 * st.padding,
-		unreadRectHeight);
+	const auto unreadRectWidth = BadgeWidth(unreadWidth, st);
 
 	const auto unreadRectLeft = ((st.align & Qt::AlignHorizontal_Mask) & style::al_center)
 		? (x - unreadRectWidth) / 2
@@ -177,11 +204,18 @@ QRect PaintUnreadBadge(
 	const auto unreadRectTop = y;
 
 	const auto badge = QRect(unreadRectLeft, unreadRectTop, unreadRectWidth, unreadRectHeight);
-	PaintUnreadBadge(p, badge, st);
+	const auto runes = RuneBadges() && !text.isEmpty();
+	if (runes) {
+		Zengram::RunePaint::PaintFrame(p, badge, RuneBadgeColor(st));
+	} else {
+		PaintUnreadBadge(p, badge, st);
+	}
 
 	const auto textTop = st.textTop ? st.textTop : (unreadRectHeight - st.font->height) / 2;
 	p.setFont(st.font);
-	p.setPen(st.active
+	p.setPen(runes
+		? QPen(RuneBadgeColor(st))
+		: st.active
 		? st::dialogsUnreadFgActive
 		: st.selected
 		? st::dialogsUnreadFgOver

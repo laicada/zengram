@@ -21,6 +21,9 @@ enum class UnreadBadgeSize {
 
 	kCount,
 };
+// Zengram: counters in frames of runes.
+void SetRuneBadges(bool enabled);
+
 struct UnreadBadgeStyle {
 	UnreadBadgeStyle();
 

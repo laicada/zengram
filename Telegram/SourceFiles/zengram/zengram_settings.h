@@ -105,6 +105,10 @@ void SetHumanReadNight(NightSpan night);
 [[nodiscard]] QString TranslateTo();
 void SetTranslateTo(const QString &code);
 
+// The rune awakening is shown only once.
+[[nodiscard]] bool AwakeningShown();
+void SetAwakeningShown();
+
 // Keywords: comma separated, matched case-insensitively.
 [[nodiscard]] QString KeywordsText();
 void SetKeywordsText(const QString &text);

@@ -137,6 +137,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_columns.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_runes.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_names.h"
@@ -3516,6 +3517,7 @@ void ComposeControls::initField() {
 		return false;
 	});
 	InitMessageFieldFade(_field, _st.field.textBg);
+	Zengram::SetupRuneTyping(_field, _st.bg);
 	_field->setEditLinkCallback(
 		DefaultEditLinkCallback(_show, _field, &_st.boxField));
 	_field->setEditLanguageCallback(DefaultEditLanguageCallback(_show));

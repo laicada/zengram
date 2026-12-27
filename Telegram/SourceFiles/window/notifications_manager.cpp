@@ -1208,10 +1208,10 @@ QByteArray System::lookupSoundBytes(
 		const auto custom = notifySettings.lookupRingtone(id);
 		return custom ? ReadRingtoneBytes(custom) : QByteArray();
 	}
-	if (Zengram::Look::ZenEffect(Zengram::Look::Zen::Sound)) {
-		auto zen = QFile(u":/sounds/zen_incoming.mp3"_q);
-		if (zen.open(QIODevice::ReadOnly)) {
-			return zen.readAll();
+	if (const auto path = Zengram::Look::IncomingSound(); !path.isEmpty()) {
+		auto themed = QFile(path);
+		if (themed.open(QIODevice::ReadOnly)) {
+			return themed.readAll();
 		}
 	}
 	auto f = QFile(Core::App().settings().getSoundPath(u"msg_incoming"_q));
@@ -1230,9 +1230,7 @@ not_null<Media::Audio::Track*> System::lookupSound(
 		DocumentId id) {
 	if (!id) {
 		ensureSoundCreated();
-		return Zengram::Look::ZenEffect(Zengram::Look::Zen::Sound)
-			? _zenSoundTrack.get()
-			: _soundTrack.get();
+		return defaultSoundTrack();
 	}
 	const auto i = _customSoundTracks.find(id);
 	if (i != end(_customSoundTracks)) {
@@ -1248,9 +1246,20 @@ not_null<Media::Audio::Track*> System::lookupSound(
 		return j->second.get();
 	}
 	ensureSoundCreated();
-	return Zengram::Look::ZenEffect(Zengram::Look::Zen::Sound)
-		? _zenSoundTrack.get()
-		: _soundTrack.get();
+	return defaultSoundTrack();
+}
+
+not_null<Media::Audio::Track*> System::defaultSoundTrack() {
+	const auto path = Zengram::Look::IncomingSound();
+	if (path.isEmpty()) {
+		return _soundTrack.get();
+	}
+	auto &track = _themeSoundTracks[path];
+	if (!track) {
+		track = Media::Audio::Current().createTrack();
+		track->fillFromFile(path);
+	}
+	return track.get();
 }
 
 void System::ensureSoundCreated() {
@@ -1261,8 +1270,6 @@ void System::ensureSoundCreated() {
 	_soundTrack = Media::Audio::Current().createTrack();
 	_soundTrack->fillFromFile(
 		Core::App().settings().getSoundPath(u"msg_incoming"_q));
-	_zenSoundTrack = Media::Audio::Current().createTrack();
-	_zenSoundTrack->fillFromFile(u":/sounds/zen_incoming.mp3"_q);
 }
 
 void System::updateAll() {

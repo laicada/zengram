@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
 #include "zengram/zengram_look.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_water.h"
 
 #include "styles/style_info.h"
@@ -72,6 +73,12 @@ constexpr auto kZenWaterFrameDelay = crl::time(66);
 		&& !PowerSaving::On(PowerSaving::kChatBackground);
 }
 
+// Whether the runes on the background changed in the last tick.
+[[nodiscard]] bool &RunesMoved() {
+	static auto result = false;
+	return result;
+}
+
 [[nodiscard]] rpl::producer<> ZenTicks() {
 	static auto ticks = rpl::event_stream<>();
 	[[maybe_unused]] static const auto timer = [] {
@@ -79,7 +86,9 @@ constexpr auto kZenWaterFrameDelay = crl::time(66);
 			if (ZenWaterAnimated()
 				|| SnowAnimated()
 				|| GarlandsAnimated()
-				|| ZenRipplesAnimated()) {
+				|| ZenRipplesAnimated()
+				|| Zengram::RuneFieldAnimated()) {
+				RunesMoved() = Zengram::RuneFieldTick();
 				ticks.fire({});
 			}
 		});
@@ -330,6 +339,7 @@ AbstractSectionWidget::AbstractSectionWidget(
 	}) | rpl::on_next([=] {
 		const auto water = ZenWaterAnimated();
 		if (SnowAnimated()
+			|| RunesMoved()
 			|| (water && Zengram::Look::Current().zenWavesShown)) {
 			update();
 			return;
@@ -557,6 +567,7 @@ void SectionWidget::PaintBackground(
 		p.fillRect(clip, QColor(0, 0, 0, dim * 255 / 100));
 	}
 	PaintZenWater(p, fill);
+	Zengram::PaintRuneField(p, fill, clip);
 }
 
 void SectionWidget::PaintThemeBackground(

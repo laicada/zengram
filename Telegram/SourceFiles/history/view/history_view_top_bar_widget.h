@@ -43,6 +43,10 @@ namespace Window {
 class SessionController;
 } // namespace Window
 
+namespace Zengram {
+class RuneSealButton;
+} // namespace Zengram
+
 namespace Calls {
 struct StartOutgoingCallArgs;
 } // namespace Calls
@@ -259,6 +263,7 @@ private:
 	object_ptr<Ui::IconButton> _search;
 	object_ptr<Ui::IconButton> _infoToggle;
 	object_ptr<Ui::IconButton> _menuToggle;
+	object_ptr<Zengram::RuneSealButton> _runeSeal;
 	base::unique_qptr<Ui::PopupMenu> _menu;
 	base::weak_qptr<Ui::IconButton> _menuButton;
 

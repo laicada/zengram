@@ -225,6 +225,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_runes.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_names.h"
@@ -627,6 +628,12 @@ HistoryWidget::HistoryWidget(
 		return false;
 	});
 	InitMessageFieldFade(_field, st::historyComposeField.textBg);
+	Zengram::SetupRuneTyping(_field.data(), st::historyComposeAreaBg);
+	Zengram::SetupRuneFlights(
+		this,
+		[=] { return _editMsgId ? nullptr : _history; },
+		[=] { return _field.data(); },
+		[=](TextWithTags text) { setFieldText(text); });
 
 	setupFastButtonMode();
 	initAiButton();
@@ -4048,6 +4055,7 @@ void HistoryWidget::setHistory(History *history) {
 	if (history) {
 		_history = history;
 		_migrated = _history ? _history->migrateFrom() : nullptr;
+		Zengram::RuneChatOpened(_history);
 		registerDraftSource();
 		if (_history) {
 			setupPreview();
@@ -5039,6 +5047,9 @@ void HistoryWidget::newItemAdded(not_null<HistoryItem*> item) {
 		return;
 	}
 	_zenRings.start(item);
+	Zengram::RuneMessageAppears(
+		item,
+		item->showNotification() && markingMessagesRead());
 	if (anim::Disabled()) {
 		if (!On(PowerSaving::kChatBackground)) {
 			// Strange case of disabled animations, but enabled bg rotation.

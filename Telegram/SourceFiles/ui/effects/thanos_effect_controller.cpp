@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "ui/chat/chat_style.h"
 #include "ui/effects/thanos_effect.h"
+#include "zengram/zengram_rune_theme.h"
 
 #include <QtGui/QPainter>
 
@@ -51,7 +52,7 @@ ThanosEffectController::~ThanosEffectController() {
 
 void ThanosEffectController::captureItemsBatch(
 		const std::vector<not_null<HistoryItem*>> &items) {
-	if (!ThanosEffect::Supported()
+	if ((!ThanosEffect::Supported() && !Zengram::RuneCrumbles())
 		|| !ThanosEffect::WindowVisible(_delegate.window())) {
 		return;
 	}
@@ -114,7 +115,7 @@ void ThanosEffectController::commitAnnouncedRemovals(
 
 void ThanosEffectController::captureOnRemoval(
 		not_null<const HistoryItem*> item) {
-	if (!ThanosEffect::Supported()) {
+	if (!ThanosEffect::Supported() && !Zengram::RuneCrumbles()) {
 		return;
 	} else if (!ThanosEffect::WindowVisible(_delegate.window())) {
 		clearPreCaptured();
@@ -139,7 +140,9 @@ void ThanosEffectController::captureOnRemoval(
 	const auto height = view->height();
 	const auto dateHeight = view->displayedDateHeight();
 
-	if ((!item->isRegular() && !item->isEphemeral())
+	if ((!item->isRegular()
+			&& !item->isEphemeral()
+			&& !Zengram::RuneFlies(item))
 		|| (item->isService() && !IsStarGiftService(item))
 		|| top < 0
 		|| _delegate.contentWidth() <= 0) {
@@ -214,7 +217,9 @@ bool ThanosEffectController::captureView(
 		int viewHeight,
 		int viewTop) {
 	const auto item = view->data();
-	if ((!item->isRegular() && !item->isEphemeral())
+	if ((!item->isRegular()
+			&& !item->isEphemeral()
+			&& !Zengram::RuneFlies(item))
 		|| (item->isService() && !IsStarGiftService(item))) {
 		return false;
 	}
@@ -250,13 +255,7 @@ bool ThanosEffectController::captureView(
 	const auto captureHeight = captureBottom - captureTop;
 
 	const auto dpr = style::DevicePixelRatio();
-	auto image = QImage(
-		QSize(viewWidth, captureHeight) * dpr,
-		QImage::Format_RGBA8888_Premultiplied);
-	image.setDevicePixelRatio(dpr);
-	image.fill(Qt::transparent);
-	{
-		auto p = QPainter(&image);
+	const auto paint = [&](QPainter &p) {
 		p.translate(0, -captureTop);
 		auto clip = QRect(0, captureTop, viewWidth, captureHeight);
 		auto context = _delegate.preparePaintContext(clip);
@@ -266,11 +265,29 @@ bool ThanosEffectController::captureView(
 		context.skipSelectionCheck = true;
 		context.outbg = view->hasOutLayout();
 		view->draw(p, context);
-	}
-
+	};
 	const auto topLevel = _delegate.window();
 	if (!topLevel) {
 		return false;
+	}
+	const auto scroll = _delegate.scrollWidget();
+	const auto globalPos = scroll->mapTo(
+		topLevel,
+		QPoint(0, adjustedScreenTop + captureTop));
+	const auto geometry = QRect(globalPos, QSize(viewWidth, captureHeight));
+	if (Zengram::RuneCrumble(topLevel, item, geometry, paint)) {
+		return true;
+	} else if (!ThanosEffect::Supported()) {
+		return false;
+	}
+	auto image = QImage(
+		QSize(viewWidth, captureHeight) * dpr,
+		QImage::Format_RGBA8888_Premultiplied);
+	image.setDevicePixelRatio(dpr);
+	image.fill(Qt::transparent);
+	{
+		auto p = QPainter(&image);
+		paint(p);
 	}
 
 	if (!_thanosEffect) {
@@ -279,13 +296,7 @@ bool ThanosEffectController::captureView(
 	_thanosEffect->setGeometry(QRect(QPoint(), topLevel->size()));
 	_thanosEffect->raise();
 
-	const auto scroll = _delegate.scrollWidget();
-	const auto globalPos = scroll->mapTo(
-		topLevel,
-		QPoint(0, adjustedScreenTop + captureTop));
-	_thanosEffect->addItem(
-		std::move(image),
-		QRect(globalPos, QSize(viewWidth, captureHeight)));
+	_thanosEffect->addItem(std::move(image), geometry);
 	return true;
 }
 
@@ -374,7 +385,7 @@ void ThanosEffectController::startCollapseAnimation(
 }
 
 void ThanosEffectController::collapseAnimationCallback() {
-	if (ThanosEffect::FailedOnce()) {
+	if (ThanosEffect::FailedOnce() && !Zengram::RuneCrumbles()) {
 		handleEffectFailure();
 		return;
 	}

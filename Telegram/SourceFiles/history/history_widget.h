@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_message_rings.h"
+#include "zengram/zengram_rune_theme.h"
 
 class QPainter;
 
@@ -1084,6 +1085,9 @@ private:
 	Zengram::MessageRings _zenRings{
 		this,
 		[=](FullMsgId itemId) { return zenRingBubble(itemId); },
+		[=](QPointF center) {
+			Zengram::RuneLight(controller(), this, center);
+		},
 	};
 	int _itemsRevealHeight = 0;
 	rpl::event_stream<> _itemsRevealHeightChanges;

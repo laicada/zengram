@@ -66,6 +66,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_columns.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_look.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_peer_time.h"
 
@@ -132,6 +134,7 @@ TopBarWidget::TopBarWidget(
 , _search(this, st::topBarSearch)
 , _infoToggle(this, st::topBarInfo)
 , _menuToggle(this, st::topBarMenuToggle)
+, _runeSeal(this, controller)
 , _titlePeerText(st::windowMinWidth / 3)
 , _onlineUpdater([=] { updateOnlineDisplay(); }) {
 	setAttribute(Qt::WA_OpaquePaintEvent);
@@ -164,6 +167,12 @@ TopBarWidget::TopBarWidget(
 	Zengram::EnabledValue(
 		Zengram::Option::HideCallButtons
 	) | rpl::skip(1) | rpl::on_next([=] {
+		updateControlsVisibility();
+	}, lifetime());
+	rpl::merge(
+		Zengram::Look::Changes(),
+		Zengram::Look::RuneThemeValue() | rpl::skip(1) | rpl::to_empty
+	) | rpl::on_next([=] {
 		updateControlsVisibility();
 	}, lifetime());
 	Zengram::PeerTimeUpdates(&session()) | rpl::on_next([=] {
@@ -1366,6 +1375,10 @@ void TopBarWidget::updateControlsGeometry() {
 	if (!_search->isHidden()) {
 		_rightTaken += _search->width() + st::topBarCallSkip;
 	}
+	if (!_runeSeal->isHidden()) {
+		_runeSeal->moveToRight(_rightTaken, otherButtonsTop);
+		_rightTaken += _runeSeal->width();
+	}
 
 	updateMembersShowArea();
 }
@@ -1511,6 +1524,12 @@ void TopBarWidget::updateControlsVisibility() {
 		&& !zengramNoCalls
 		&& groupCallsEnabled
 		&& !_chooseForReportReason);
+
+	const auto sealPeer = historyMode ? _activeChat.key.peer() : nullptr;
+	const auto sealShown = Zengram::RuneSealShown(sealPeer)
+		&& !_chooseForReportReason;
+	_runeSeal->setPeer(sealShown ? sealPeer : nullptr);
+	_runeSeal->setVisible(sealShown);
 
 	if (_membersShowArea) {
 		_membersShowArea->setVisible(!_chooseForReportReason);

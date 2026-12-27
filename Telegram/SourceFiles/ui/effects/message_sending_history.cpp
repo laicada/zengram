@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "history/view/history_view_element.h"
 #include "history/history_item.h"
+#include "zengram/zengram_look.h"
 
 #include "styles/style_window.h"
 
@@ -37,6 +38,10 @@ bool TooWideForTextSending(
 		HistoryView::ElementChatMode mode,
 		int width,
 		not_null<HistoryItem*> item) {
+	if (Zengram::Look::RuneEffect(Zengram::Look::Rune::Messages)
+		&& !item->media()) {
+		return true; // The text appears from runes in its place.
+	}
 	return (mode == HistoryView::ElementChatMode::Default)
 		&& (width > st::columnMaximalWidthLeft)
 		&& !item->media();

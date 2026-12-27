@@ -214,6 +214,7 @@ private:
 	void showNext();
 	void showGrouped();
 	void ensureSoundCreated();
+	[[nodiscard]] not_null<Media::Audio::Track*> defaultSoundTrack();
 	[[nodiscard]] not_null<Media::Audio::Track*> lookupSound(
 		not_null<Data::Session*> owner,
 		DocumentId id);
@@ -249,7 +250,9 @@ private:
 	rpl::event_stream<ChangeType> _settingsChanged;
 
 	std::unique_ptr<Media::Audio::Track> _soundTrack;
-	std::unique_ptr<Media::Audio::Track> _zenSoundTrack;
+	base::flat_map<
+		QString,
+		std::unique_ptr<Media::Audio::Track>> _themeSoundTracks;
 	base::flat_map<
 		DocumentId,
 		std::unique_ptr<Media::Audio::Track>> _customSoundTracks;

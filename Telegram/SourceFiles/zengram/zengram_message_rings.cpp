@@ -6,6 +6,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "zengram/zengram_message_rings.h"
 
+#include "base/call_delayed.h"
 #include "history/history_item.h"
 #include "ui/power_saving.h"
 #include "zengram/zengram_look.h"
@@ -18,18 +19,34 @@ namespace {
 
 constexpr auto kRingDuration = crl::time(3500);
 constexpr auto kRingMinInterval = crl::time(500);
+constexpr auto kLightDelay = crl::time(60);
 
 } // namespace
 
 MessageRings::MessageRings(
 	not_null<QWidget*> parent,
-	Fn<std::optional<QRect>(FullMsgId)> bubble)
+	Fn<std::optional<QRect>(FullMsgId)> bubble,
+	Fn<void(QPointF)> light)
 : _parent(parent)
 , _bubble(std::move(bubble))
+, _light(std::move(light))
 , _animation([=](crl::time now) { return step(now); }) {
 }
 
+void MessageRings::startLight(FullMsgId id) {
+	// The place of the message is not known yet.
+	base::call_delayed(kLightDelay, _parent, [=] {
+		const auto bubble = _bubble(id);
+		if (bubble.has_value()) {
+			_light(QRectF(*bubble).center());
+		}
+	});
+}
+
 void MessageRings::start(not_null<const HistoryItem*> item) {
+	if (_light && Look::RuneEffect(Look::Rune::Wave) && !item->isService()) {
+		startLight(item->fullId());
+	}
 	if (!Look::ZenEffect(Look::Zen::MessageRing)
 		|| PowerSaving::On(PowerSaving::kChatBackground)
 		|| anim::Disabled()

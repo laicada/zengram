@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/vertical_list.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_settings.h"
 
 #include <QtGui/QClipboard>
@@ -110,6 +111,7 @@ bool KeepDeletedMessage(not_null<HistoryItem*> item) {
 	if (!deleted.contains(key)) {
 		deleted.emplace(key, base::unixtime::now());
 		item->history()->owner().requestItemViewRefresh(item);
+		RuneMessageKept(item);
 	}
 	return true;
 }

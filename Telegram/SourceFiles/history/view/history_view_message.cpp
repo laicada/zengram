@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_runes.h"
 #include "ui/item_text_options.h"
 #include "zengram/zengram_names.h"
@@ -3277,7 +3278,20 @@ void Message::paintText(
 	};
 	const auto runesItem = textItem() ? textItem() : data().get();
 	const auto runesProgress = Zengram::RunesRevealProgress(runesItem);
-	if (runesProgress < 1.) {
+	const auto drawTurning = [&](QPainter &q, bool whole) {
+		auto copy = textContext;
+		if (whole) {
+			copy.clip = QRect();
+			copy.highlight = nullptr;
+			copy.layoutCache = nullptr;
+		}
+		q.setPen(stm->historyTextFg);
+		text().draw(q, copy);
+	};
+	if (!appearingClip
+		&& Zengram::PaintRuneMessage(p, runesItem, trect, drawTurning)) {
+		// The text is turning from runes or into them.
+	} else if (runesProgress < 1.) {
 		const auto lines = text().countLinesGeometry(
 			textContext.availableWidth);
 		p.save();

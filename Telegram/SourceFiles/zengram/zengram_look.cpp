@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings.h"
 #include "ui/cached_round_corners.h"
 #include "ui/chat/chat_style.h"
+#include "ui/unread_badge_paint.h"
 #include "window/themes/window_theme.h"
 
 #include <QtCore/QJsonDocument>
@@ -27,6 +28,9 @@ struct State {
 	bool loaded = false;
 	Values values;
 	rpl::event_stream<> changes;
+	rpl::variable<bool> runeTheme;
+	bool runeAftermath = false;
+	bool runeHeld = false;
 };
 
 [[nodiscard]] State &Instance() {
@@ -64,6 +68,20 @@ struct State {
 	result.insert(u"zen_surfacing"_q, values.zenSurfacing);
 	result.insert(u"winter_snow"_q, values.winterSnow);
 	result.insert(u"winter_garlands"_q, values.winterGarlands);
+	result.insert(u"rune_theme"_q, values.runeTheme);
+	result.insert(u"rune_field_light"_q, values.runeFieldLight);
+	result.insert(u"rune_field"_q, values.runeField);
+	result.insert(u"rune_wave"_q, values.runeWave);
+	result.insert(u"rune_breathing"_q, values.runeBreathing);
+	result.insert(u"rune_messages"_q, values.runeMessages);
+	result.insert(u"rune_events"_q, values.runeEvents);
+	result.insert(u"rune_opening"_q, values.runeOpening);
+	result.insert(u"rune_typing"_q, values.runeTyping);
+	result.insert(u"rune_status"_q, values.runeStatus);
+	result.insert(u"rune_badges"_q, values.runeBadges);
+	result.insert(u"rune_voice"_q, values.runeVoice);
+	result.insert(u"rune_seal"_q, values.runeSeal);
+	result.insert(u"rune_sound"_q, values.runeSound);
 	return result;
 }
 
@@ -105,6 +123,20 @@ struct State {
 	flag("zen_surfacing", result.zenSurfacing);
 	flag("winter_snow", result.winterSnow);
 	flag("winter_garlands", result.winterGarlands);
+	flag("rune_theme", result.runeTheme);
+	number("rune_field_light", result.runeFieldLight, 25, 300);
+	flag("rune_field", result.runeField);
+	flag("rune_wave", result.runeWave);
+	flag("rune_breathing", result.runeBreathing);
+	flag("rune_messages", result.runeMessages);
+	flag("rune_events", result.runeEvents);
+	flag("rune_opening", result.runeOpening);
+	flag("rune_typing", result.runeTyping);
+	flag("rune_status", result.runeStatus);
+	flag("rune_badges", result.runeBadges);
+	flag("rune_voice", result.runeVoice);
+	flag("rune_seal", result.runeSeal);
+	flag("rune_sound", result.runeSound);
 	return result;
 }
 
@@ -175,6 +207,7 @@ void Set(const Values &values) {
 	}
 	Ui::ResetBubbleCornerMasks();
 	Ui::SetZenEffects(ZenWanted(Window::Theme::IsZenTheme()));
+	RefreshRuneTheme();
 	Window::Theme::Background()->appliedEditedPalette();
 	state.changes.fire({});
 }
@@ -214,6 +247,68 @@ bool ZenEffect(Zen effect) {
 	case Zen::Surfacing: return values.zenSurfacing;
 	}
 	Unexpected("Effect in Zengram::Look::ZenEffect.");
+}
+
+bool RuneTheme() {
+	return Instance().runeTheme.current();
+}
+
+rpl::producer<bool> RuneThemeValue() {
+	return Instance().runeTheme.value();
+}
+
+void HoldRuneTheme(bool hold) {
+	Instance().runeHeld = hold;
+	if (!hold) {
+		RefreshRuneTheme();
+	}
+}
+
+void RefreshRuneTheme() {
+	if (Instance().runeHeld) {
+		return;
+	}
+	Instance().runeTheme = Window::Theme::IsRuneTheme();
+	Ui::SetRuneBadges(RuneEffect(Rune::Badges));
+}
+
+void SetRuneAftermath(bool active) {
+	Instance().runeAftermath = active;
+	Ui::SetRuneBadges(RuneEffect(Rune::Badges));
+}
+
+QString IncomingSound() {
+	return RuneEffect(Rune::Sound)
+		? u":/sounds/rune_bell.mp3"_q
+		: ZenEffect(Zen::Sound)
+		? u":/sounds/zen_incoming.mp3"_q
+		: QString();
+}
+
+bool RuneEffect(Rune effect) {
+	if (Instance().runeAftermath
+		&& (effect == Rune::Status || effect == Rune::Badges)) {
+		return true;
+	}
+	if (!RuneTheme()) {
+		return false;
+	}
+	const auto &values = Current();
+	switch (effect) {
+	case Rune::Field: return values.runeField;
+	case Rune::Wave: return values.runeWave;
+	case Rune::Breathing: return values.runeBreathing;
+	case Rune::Messages: return values.runeMessages;
+	case Rune::Events: return values.runeEvents;
+	case Rune::Opening: return values.runeOpening;
+	case Rune::Typing: return values.runeTyping;
+	case Rune::Status: return values.runeStatus;
+	case Rune::Badges: return values.runeBadges;
+	case Rune::Voice: return values.runeVoice;
+	case Rune::Seal: return values.runeSeal;
+	case Rune::Sound: return values.runeSound;
+	}
+	Unexpected("Effect in Zengram::Look::RuneEffect.");
 }
 
 bool WinterSnow() {

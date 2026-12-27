@@ -16,6 +16,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "ui/text/text_options.h"
 
+#include "zengram/zengram_look.h"
+#include "zengram/zengram_rune_paint.h"
+
 #include "styles/style_dialogs.h"
 
 #include <QtGui/QPainter>
@@ -23,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace HistoryView {
 namespace {
 
+constexpr auto kRuneStatusCount = 8;
 constexpr auto kStatusShowClientsideTyping = 6 * crl::time(1000);
 constexpr auto kStatusShowClientsideRecordVideo = 6 * crl::time(1000);
 constexpr auto kStatusShowClientsideUploadVideo = 6 * crl::time(1000);
@@ -148,7 +152,30 @@ bool SendActionPainter::paint(
 		int outerWidth,
 		style::color color,
 		crl::time ms) {
-	if (_sendActionAnimation) {
+	if (typingInRunes()) {
+		if (!_runeName.isEmpty()) {
+			p.setPen(color);
+			_runeName.drawElided(
+				p,
+				x,
+				y,
+				std::max(availableWidth - runeStatusWidth(), 1));
+			x += std::min(
+				_runeName.maxWidth() + st::normalFont->spacew,
+				std::max(availableWidth - runeStatusWidth(), 0));
+		}
+		Zengram::RunePaint::PaintStatus(
+			p,
+			QPointF(x, y + st::normalFont->height / 2.),
+			runeStatusHeight(),
+			kRuneStatusCount,
+			(color == st::dialogsTextFgServiceActive
+				|| !Zengram::Look::RuneTheme())
+				? color->c
+				: st::windowActiveTextFg->c,
+			ms);
+		return true;
+	} else if (_sendActionAnimation) {
 		const auto animationWidth = _sendActionAnimation.width();
 		const auto extraAnimationWidth = _animationLeft
 			? animationWidth * 2
@@ -177,6 +204,21 @@ bool SendActionPainter::paint(
 		return true;
 	}
 	return false;
+}
+
+bool SendActionPainter::typingInRunes() const {
+	return !_typing.empty()
+		&& Zengram::Look::RuneEffect(Zengram::Look::Rune::Status);
+}
+
+float64 SendActionPainter::runeStatusHeight() const {
+	return st::normalFont->ascent * 0.8;
+}
+
+int SendActionPainter::runeStatusWidth() const {
+	return Zengram::RunePaint::StatusWidth(
+		runeStatusHeight(),
+		kRuneStatusCount);
 }
 
 void SendActionPainter::paintSpeaking(
@@ -366,6 +408,17 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
 		} else if (newTypingString.isEmpty()) {
 			_sendActionAnimation.tryToFinish();
 		}
+		if (typingCount > 0) {
+			// Runes tell only that someone is typing, not who.
+			_runeName.setText(
+				st::dialogsTextStyle,
+				(_history->peer->isUser()
+					? QString()
+					: (typingCount > 1)
+					? QString::number(typingCount)
+					: begin(_typing)->first->shortName()),
+				Ui::NameTextOptions());
+		}
 		if (_sendActionString != newTypingString) {
 			_sendActionString = newTypingString;
 			_sendActionText.setText(
@@ -389,7 +442,11 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
 	if (force
 		|| sendActionChanged
 		|| (sendActionResult && !anim::Disabled())) {
-		const auto width = _sendActionAnimation.width() + _animationLeft;
+		const auto width = typingInRunes()
+			? (_runeName.maxWidth()
+				+ st::normalFont->spacew
+				+ runeStatusWidth())
+			: (_sendActionAnimation.width() + _animationLeft);
 		_history->peer->owner().sendActionManager().updateAnimation({
 			_topic ? ((Data::Thread*)_topic) : _history,
 			{ 0, 0, width, st::normalFont->height },

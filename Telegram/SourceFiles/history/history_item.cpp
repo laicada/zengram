@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_history.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_runes.h"
 #include "zengram/zengram_voice_part.h"
 #include "zengram/zengram_details.h"
@@ -2458,6 +2459,7 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 	history()->session().ephemeralMessages().revertAnchored(this);
 	if (!isEditingMedia()) {
 		Zengram::RememberEdit(this, edition.textWithEntities);
+		Zengram::RuneMessageEdited(this, edition.textWithEntities.text);
 	}
 
 	int keyboardTop = -1;

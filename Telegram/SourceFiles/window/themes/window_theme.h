@@ -97,6 +97,7 @@ void KeepFromEditor(
 QString NightThemePath();
 [[nodiscard]] bool IsNightMode();
 [[nodiscard]] bool IsZenTheme();
+[[nodiscard]] bool IsRuneTheme();
 void SetNightModeValue(bool nightMode);
 [[nodiscard]] rpl::producer<bool> IsNightModeValue();
 void ToggleNightMode();

@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_temporary_join.h"
 #include "zengram/zengram_read_delay.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_peer_time.h"
 #include "zengram/zengram_names.h"
 
@@ -201,6 +202,7 @@ void StartSession(not_null<Main::Session*> session) {
 	StartHiddenChats(session);
 	StartTemporaryJoins(session);
 	StartReadDelay(session);
+	StartRuneTheme(session);
 
 	EnabledValue(
 		Option::LocalPins

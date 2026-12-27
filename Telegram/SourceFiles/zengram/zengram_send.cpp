@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/popup_menu.h"
 #include "window/window_controller.h"
 #include "zengram/zengram_read_delay.h"
+#include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_settings.h"
 
 #include "styles/style_menu_icons.h"
@@ -89,7 +90,11 @@ void CancelTaken(const Pending &pending) {
 	}
 	const auto items = LookupItems(pending);
 	if (!items.empty()) {
+		if (items.size() == 1) {
+			RuneFlightStarts(items.front());
+		}
 		session->data().destroyMessagesWithCacheCleanup(items);
+		RuneFlightEnds();
 	}
 	if (pending.randomId) {
 		session->data().unregisterMessageRandomId(pending.randomId);

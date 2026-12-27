@@ -25,7 +25,7 @@ namespace Window {
 namespace Theme {
 namespace {
 
-constexpr auto kMaxAccentColors = 4;
+constexpr auto kMaxAccentColors = 32;
 constexpr auto kDayBaseFile = ":/gui/day-custom-base.tdesktop-theme"_cs;
 constexpr auto kNightBaseFile = ":/gui/night-custom-base.tdesktop-theme"_cs;
 
@@ -291,6 +291,14 @@ style::colorizer ColorizerFrom(
 		} };
 		result.lightnessMin = 64;
 		break;
+	case EmbeddedType::Runes:
+		result.keepContrast = base::flat_map<QLatin1String, Pair>{ {
+			{ qstr("activeButtonFg"), Pair{ cColor("384d83"), cColor("0f1213") } }, // activeButtonBg, windowBg
+			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("6d7ca3"), cColor("0f1213") } }, // profileVerifiedCheckBg, windowBg
+			{ qstr("overviewCheckFgActive"), Pair{ cColor("6d7ca3"), cColor("0f1213") } }, // overviewCheckBgActive
+		} };
+		result.lightnessMin = 64;
+		break;
 	}
 	ApplyColorizerAccent(result, color);
 	return result;
@@ -466,6 +474,19 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
 			":/gui/zen-depth.tdesktop-theme",
 			qColor("6399b0")
 		},
+		EmbeddedScheme{
+			EmbeddedType::Runes,
+			qColor("0f1213"),
+			qColor("28324b"),
+			qColor("1d2224"),
+			qColor("6b6e72"),
+			qColor("a9c1ff"),
+			rpl::deferred([] {
+				return rpl::single(ZenVariantName("Runes", "Руны"));
+			}),
+			":/gui/zengram-runes.tdesktop-theme",
+			qColor("6d7ca3")
+		},
 	};
 }
 
@@ -473,6 +494,15 @@ bool IsZenType(EmbeddedType type) {
 	return (type == EmbeddedType::Zen)
 		|| (type == EmbeddedType::ZenObsidian)
 		|| (type == EmbeddedType::ZenDepth);
+}
+
+QColor RuneGlowAccent(RuneGlow glow) {
+	switch (glow) {
+	case RuneGlow::Ice: return style::ColorFromHex("6d7ca3");
+	case RuneGlow::Embers: return style::ColorFromHex("9c7859");
+	case RuneGlow::Aurora: return style::ColorFromHex("5a8c80");
+	}
+	Unexpected("Glow in RuneGlowAccent.");
 }
 
 std::vector<QColor> DefaultAccentColors(EmbeddedType type) {
@@ -556,6 +586,17 @@ std::vector<QColor> DefaultAccentColors(EmbeddedType type) {
 			qColor("a8916f"),
 			qColor("7d8c9c"),
 			qColor("4f8fc4"),
+		};
+	case EmbeddedType::Runes:
+		return {
+			RuneGlowAccent(RuneGlow::Embers),
+			RuneGlowAccent(RuneGlow::Aurora),
+			qColor("8a80b0"),
+			qColor("a77f96"),
+			qColor("a87a7a"),
+			qColor("a09a78"),
+			qColor("6399b0"),
+			qColor("7d838c"),
 		};
 	}
 	Unexpected("Type in Window::Theme::AccentColors.");
@@ -865,6 +906,7 @@ bool AccentColors::setFromSerialized(const QByteArray &serialized) {
 		case EmbeddedType::Zen:
 		case EmbeddedType::ZenObsidian:
 		case EmbeddedType::ZenDepth:
+		case EmbeddedType::Runes:
 			data.emplace(uncheckedType, color);
 			break;
 		default:

@@ -27,6 +27,7 @@ enum class EmbeddedType {
 	Zen,
 	ZenObsidian,
 	ZenDepth,
+	Runes,
 };
 
 // Zengram: ZEN and its variants share the ZEN effects.
@@ -70,6 +71,14 @@ void Colorize(
 	const style::colorizer &colorizer);
 
 [[nodiscard]] std::vector<EmbeddedScheme> EmbeddedThemes();
+
+enum class RuneGlow {
+	Ice,
+	Embers,
+	Aurora,
+};
+[[nodiscard]] QColor RuneGlowAccent(RuneGlow glow);
+
 [[nodiscard]] std::vector<QColor> DefaultAccentColors(EmbeddedType type);
 
 [[nodiscard]] Fn<void(style::palette&)> PreparePaletteCallback(

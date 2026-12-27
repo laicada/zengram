@@ -315,19 +315,34 @@ std::optional<QByteArray> ReadPaletteContent(
 	return schemeContent;
 }
 
-void ApplyZengramLook(const QByteArray &content) {
+[[nodiscard]] std::optional<Zengram::Look::Values> ReadZengramLook(
+		const QByteArray &content) {
 	if (!content.startsWith("PK")) {
-		return;
+		return {};
 	}
 	auto file = zlib::FileToRead(content);
 	const auto json = file.readFileContent(
 		"zengram.json",
 		zlib::kCaseInsensitive,
 		kThemeSchemeSizeLimit);
-	if (file.error() == UNZ_OK) {
-		if (const auto look = Zengram::Look::Parse(json)) {
-			Zengram::Look::Set(*look);
-		}
+	return (file.error() == UNZ_OK)
+		? Zengram::Look::Parse(json)
+		: std::nullopt;
+}
+
+// Day and night switch keeps the look, only the runes follow the theme.
+void ApplyRuneMark(const QByteArray &content) {
+	const auto read = ReadZengramLook(content);
+	auto look = Zengram::Look::Current();
+	look.runeTheme = read && read->runeTheme;
+	Zengram::Look::Set(look);
+}
+
+void ApplyZengramLook(const QByteArray &content) {
+	if (const auto look = ReadZengramLook(content)) {
+		Zengram::Look::Set(*look);
+	} else {
+		ApplyRuneMark(content);
 	}
 }
 
@@ -589,6 +604,7 @@ void ChatBackground::start() {
 	) | rpl::on_next([=](const BackgroundUpdate &update) {
 		refreshThemeWatcher();
 		Ui::SetZenEffects(Zengram::Look::ZenWanted(IsZenTheme()));
+		Zengram::Look::RefreshRuneTheme();
 		if (update.paletteChanged()) {
 			style::NotifyPaletteChanged();
 		}
@@ -596,6 +612,7 @@ void ChatBackground::start() {
 
 	initialRead();
 	Ui::SetZenEffects(Zengram::Look::ZenWanted(IsZenTheme()));
+	Zengram::Look::RefreshRuneTheme();
 
 	Core::App().domain().activeSessionValue(
 	) | rpl::filter([=](Main::Session *session) {
@@ -1327,7 +1344,10 @@ void ChatBackground::reapplyWithNightMode(
 				Local::writeTheme(saved);
 			}
 			ClearApplying();
+			Zengram::Look::HoldRuneTheme(true);
 			keepApplied(saved.object, settingExactTheme);
+			ApplyRuneMark(saved.object.content);
+			Zengram::Look::HoldRuneTheme(false);
 			if (tile() != _tileForRevert || nightModeChanged) {
 				Local::writeSettings();
 			}
@@ -1448,8 +1468,10 @@ void KeepApplied() {
 	const auto saved = std::move(GlobalApplying.data);
 	Local::writeTheme(saved);
 	ClearApplying();
+	Zengram::Look::HoldRuneTheme(true);
 	Background()->keepApplied(saved.object, true);
 	ApplyZengramLook(saved.object.content);
+	Zengram::Look::HoldRuneTheme(false);
 }
 
 void KeepFromEditor(
@@ -1509,6 +1531,15 @@ bool IsZenTheme() {
 	const auto schemes = EmbeddedThemes();
 	const auto i = ranges::find(schemes, path, &EmbeddedScheme::path);
 	return (i != end(schemes)) && IsZenType(i->type);
+}
+
+bool IsRuneTheme() {
+	const auto &path = Background()->themeObject().pathAbsolute;
+	const auto schemes = EmbeddedThemes();
+	const auto i = ranges::find(schemes, path, &EmbeddedScheme::path);
+	return (i != end(schemes))
+		? (i->type == EmbeddedType::Runes)
+		: (!path.isEmpty() && Zengram::Look::Current().runeTheme);
 }
 
 bool IsNonDefaultBackground() {

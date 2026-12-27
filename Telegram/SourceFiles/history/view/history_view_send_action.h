@@ -63,6 +63,10 @@ public:
 	}
 
 private:
+	[[nodiscard]] bool typingInRunes() const;
+	[[nodiscard]] float64 runeStatusHeight() const;
+	[[nodiscard]] int runeStatusWidth() const;
+
 	const not_null<History*> _history;
 	const MsgId _rootId = 0;
 	const base::weak_ptr<Main::Session> _weak;
@@ -73,6 +77,7 @@ private:
 	base::flat_map<not_null<UserData*>, Api::SendProgress> _sendActions;
 	QString _sendActionString;
 	Ui::Text::String _sendActionText;
+	Ui::Text::String _runeName; // Before "typing" in runes.
 	Ui::SendActionAnimation _sendActionAnimation;
 	Ui::SendActionAnimation _speakingAnimation;
 

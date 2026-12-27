@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_memento.h"
 #include "window/section_widget.h"
 #include "zengram/zengram_message_rings.h"
+#include "zengram/zengram_rune_theme.h"
 
 class QPainter;
 class History;
@@ -610,6 +611,9 @@ private:
 	Zengram::MessageRings _zenRings{
 		this,
 		[=](FullMsgId itemId) { return zenRingBubble(itemId); },
+		[=](QPointF center) {
+			Zengram::RuneLight(controller(), this, center);
+		},
 	};
 	std::unique_ptr<ComposeSearch> _composeSearch;
 	std::unique_ptr<HistoryView::BottomControls> _bottom;

@@ -811,6 +811,9 @@ PRIVATE
     window/window_slide_animation.cpp
     window/window_slide_animation.h
 
+    zengram/zengram_rune_paint.cpp
+    zengram/zengram_rune_paint.h
+
     ui/ui_pch.h
 )
 

@@ -43,6 +43,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/power_saving.h"
 #include "ui/rect.h"
 
+#include "zengram/zengram_look.h"
+#include "zengram/zengram_rune_paint.h"
+#include "zengram/zengram_rune_theme.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
 #include "styles/style_dialogs.h"
@@ -326,6 +330,47 @@ void FillWaveform(VoiceData *roundData) {
 	roundData->wavemax = *ranges::max_element(roundData->waveform);
 }
 
+// Runes light up one after another while the message is played.
+void PaintRuneWaveform(
+		QPainter &p,
+		const VoiceWaveform *waveform,
+		int waveMax,
+		int availableWidth,
+		float64 progress,
+		float64 hoverProgress,
+		const QColor &active,
+		const QColor &inactive) {
+	const auto unit = Zengram::RuneUnit();
+	const auto count = std::max(int(availableWidth / (8.5 * unit)), 1);
+	const auto step = availableWidth / float64(count);
+	const auto size = waveform ? int(waveform->size()) : 0;
+	const auto middle = st::lineWidth
+		+ (st::msgWaveformMax + st::msgWaveformMin) / 2.;
+	const auto played = count * progress;
+	for (auto i = 0; i != count; ++i) {
+		auto loud = 0;
+		const auto from = size * i / count;
+		const auto till = std::max(size * (i + 1) / count, from + 1);
+		for (auto j = from; j < std::min(till, size); ++j) {
+			loud = std::max(loud, int(waveform->at(j)));
+		}
+		const auto seed = Zengram::RunePaint::Mix(
+			uint32(i),
+			uint32(size ? waveform->at(from) : 0));
+		const auto lit = (i < played);
+		const auto hovered = (hoverProgress >= 0.)
+			&& (i < count * hoverProgress);
+		const auto last = lit && (progress < 1.) && (i > played - 2.2);
+		Zengram::RunePaint::Paint(p, {
+			.rune = Zengram::RunePaint::RuneFor(seed),
+			.center = QPointF((i + 0.5) * step, middle),
+			.height = (10. + 9. * loud / (waveMax + 1.)) * unit,
+			.opacity = (hovered == lit || hoverProgress < 0.) ? 1. : 0.7,
+			.glow = last ? 1. : lit ? 0.25 : 0.,
+		}, (lit || hovered) ? active : inactive);
+	}
+}
+
 void PaintWaveform(
 		QPainter &p,
 		const PaintContext &context,
@@ -357,6 +402,18 @@ void PaintWaveform(
 	const auto wfSize = wf
 		? int(wf->size())
 		: ::Media::Player::kWaveformSamplesCount;
+	if (!ttl && Zengram::Look::RuneEffect(Zengram::Look::Rune::Voice)) {
+		PaintRuneWaveform(
+			p,
+			wf,
+			wf ? voiceData->wavemax : 0,
+			availableWidth,
+			progress,
+			hoverProgress,
+			active->c,
+			inactive->c);
+		return;
+	}
 	const auto activeWidth = base::SafeRound(availableWidth * progress);
 	const auto hoverWidth = (hoverProgress >= 0)
 		? base::SafeRound(availableWidth * hoverProgress)

@@ -12,13 +12,15 @@ class HistoryItem;
 
 namespace Zengram {
 
-// ZEN theme only: circles on the water under new incoming messages.
+// ZEN theme: circles on the water under new incoming messages. Rune theme:
+// the light that goes from a new message over the background.
 class MessageRings final {
 public:
 	// The callback gives the bubble rect in the parent coordinates.
 	MessageRings(
 		not_null<QWidget*> parent,
-		Fn<std::optional<QRect>(FullMsgId)> bubble);
+		Fn<std::optional<QRect>(FullMsgId)> bubble,
+		Fn<void(QPointF)> light = nullptr);
 
 	void start(not_null<const HistoryItem*> item);
 	void paint(QPainter &p, QRect clip);
@@ -30,9 +32,11 @@ private:
 	};
 
 	bool step(crl::time now);
+	void startLight(FullMsgId id);
 
 	const not_null<QWidget*> _parent;
 	const Fn<std::optional<QRect>(FullMsgId)> _bubble;
+	const Fn<void(QPointF)> _light; // Rune theme only.
 	std::vector<Ring> _rings;
 	QRect _updated;
 	Ui::Animations::Basic _animation;

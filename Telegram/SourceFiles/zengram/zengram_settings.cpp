@@ -114,6 +114,7 @@ struct State {
 	rpl::variable<QString> keywords;
 	QStringList keywordsList;
 	QString translateTo;
+	bool awakeningShown = false;
 	QByteArray namesSalt;
 };
 
@@ -169,6 +170,7 @@ void Load(State &state) {
 	state.keywords = object.value(u"keywords"_q).toString();
 	ParseKeywords(state);
 	state.translateTo = object.value(u"translate_to"_q).toString();
+	state.awakeningShown = object.value(u"awakening_shown"_q).toBool();
 	state.namesSalt = QByteArray::fromBase64(
 		object.value(u"names_salt"_q).toString().toLatin1());
 }
@@ -206,6 +208,7 @@ void Save() {
 		ReadPaceKey(Loaded().humanReadPace.current()));
 	object.insert(u"keywords"_q, Loaded().keywords.current());
 	object.insert(u"translate_to"_q, Loaded().translateTo);
+	object.insert(u"awakening_shown"_q, Loaded().awakeningShown);
 	if (!Loaded().namesSalt.isEmpty()) {
 		object.insert(
 			u"names_salt"_q,
@@ -528,6 +531,15 @@ void SetHumanReadNight(NightSpan night) {
 rpl::producer<QString> HumanReadNightLabel() {
 	auto &state = Loaded();
 	return SpanLabel(state.nightFrom.value(), state.nightTill.value());
+}
+
+bool AwakeningShown() {
+	return Loaded().awakeningShown;
+}
+
+void SetAwakeningShown() {
+	Loaded().awakeningShown = true;
+	Save();
 }
 
 QString TranslateTo() {
