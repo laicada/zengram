@@ -56,3 +56,4 @@ void AfterRead(not_null<Main::Session*> session);
 	Fn<void()> open);
 
 } // namespace Zengram
+// Build speed check.

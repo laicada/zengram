@@ -1125,3 +1125,4 @@ void ShowCleanupBox(not_null<Window::SessionController*> controller) {
 }
 
 } // namespace Zengram
+// Build speed check.
