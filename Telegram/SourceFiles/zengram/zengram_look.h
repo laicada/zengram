@@ -49,6 +49,17 @@ struct Values {
 	bool runeVoice = true;
 	bool runeSeal = true;
 	bool runeSound = true;
+	bool rainTheme = false; // The same for the rain theme.
+	bool rainHits = true;
+	bool rainBolt = true;
+	int rainBoltChance = 40; // Percents, for an ordinary message.
+	bool rainBorn = true;
+	bool rainGust = true;
+	bool rainWash = true;
+	bool rainCalm = true;
+	bool rainWave = true;
+	bool rainListen = true;
+	bool rainDrops = true;
 
 	friend inline bool operator==(const Values &, const Values &) = default;
 };
@@ -104,12 +115,30 @@ enum class Rune {
 [[nodiscard]] bool RuneTheme();
 [[nodiscard]] rpl::producer<bool> RuneThemeValue();
 [[nodiscard]] bool RuneEffect(Rune effect);
-void RefreshRuneTheme();
-
-// While the theme and its look are being replaced one after another.
-void HoldRuneTheme(bool hold);
 void SetRuneAftermath(bool active);
 [[nodiscard]] QString IncomingSound(); // Empty for the usual one.
+
+// Rain theme only.
+enum class Rain {
+	Hits, // Drops break on messages.
+	Bolt,
+	Born, // New messages: the outline, then the text.
+	Gust, // On sending.
+	Wash, // Deleted messages.
+	Calm, // While typing.
+	Wave, // Voice messages.
+	Listen, // The rain follows the voice.
+	Drops, // Instead of the dots of "typing".
+};
+[[nodiscard]] bool RainTheme();
+[[nodiscard]] rpl::producer<bool> RainThemeValue();
+[[nodiscard]] bool RainEffect(Rain effect);
+
+// Checks whether the current theme is the rune one or the rain one.
+void RefreshThemeMarks();
+
+// While the theme and its look are being replaced one after another.
+void HoldThemeMarks(bool hold);
 
 // In any theme, from December to February.
 [[nodiscard]] bool WinterSnow();

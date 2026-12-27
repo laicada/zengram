@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_message_rings.h"
+#include "zengram/zengram_rain_theme.h"
 #include "zengram/zengram_rune_theme.h"
 
 class QPainter;
@@ -545,6 +546,8 @@ private:
 	void stopStreamedDraft();
 	void newItemAdded(not_null<HistoryItem*> item);
 	[[nodiscard]] std::optional<QRect> zenRingBubble(FullMsgId itemId) const;
+	[[nodiscard]] QRect rainArea() const;
+	[[nodiscard]] std::vector<QRect> rainBubbles();
 	void maybeMarkReactionsRead(not_null<HistoryItem*> item);
 
 	bool canSendFiles(not_null<const QMimeData*> data) const;
@@ -1087,6 +1090,16 @@ private:
 		[=](FullMsgId itemId) { return zenRingBubble(itemId); },
 		[=](QPointF center) {
 			Zengram::RuneLight(controller(), this, center);
+		},
+	};
+	Zengram::Rain _rain{
+		this,
+		controller(),
+		{
+			.area = [=] { return rainArea(); },
+			.bubbles = [=] { return rainBubbles(); },
+			.history = [=]() -> History* { return _history; },
+			.field = [=] { return _field.data(); },
 		},
 	};
 	int _itemsRevealHeight = 0;

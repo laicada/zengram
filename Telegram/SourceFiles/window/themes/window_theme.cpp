@@ -330,11 +330,13 @@ std::optional<QByteArray> ReadPaletteContent(
 		: std::nullopt;
 }
 
-// Day and night switch keeps the look, only the runes follow the theme.
-void ApplyRuneMark(const QByteArray &content) {
+// Day and night switch keeps the look, only the runes and the rain follow
+// the theme.
+void ApplyThemeMarks(const QByteArray &content) {
 	const auto read = ReadZengramLook(content);
 	auto look = Zengram::Look::Current();
 	look.runeTheme = read && read->runeTheme;
+	look.rainTheme = read && read->rainTheme;
 	Zengram::Look::Set(look);
 }
 
@@ -342,7 +344,7 @@ void ApplyZengramLook(const QByteArray &content) {
 	if (const auto look = ReadZengramLook(content)) {
 		Zengram::Look::Set(*look);
 	} else {
-		ApplyRuneMark(content);
+		ApplyThemeMarks(content);
 	}
 }
 
@@ -604,7 +606,7 @@ void ChatBackground::start() {
 	) | rpl::on_next([=](const BackgroundUpdate &update) {
 		refreshThemeWatcher();
 		Ui::SetZenEffects(Zengram::Look::ZenWanted(IsZenTheme()));
-		Zengram::Look::RefreshRuneTheme();
+		Zengram::Look::RefreshThemeMarks();
 		if (update.paletteChanged()) {
 			style::NotifyPaletteChanged();
 		}
@@ -612,7 +614,7 @@ void ChatBackground::start() {
 
 	initialRead();
 	Ui::SetZenEffects(Zengram::Look::ZenWanted(IsZenTheme()));
-	Zengram::Look::RefreshRuneTheme();
+	Zengram::Look::RefreshThemeMarks();
 
 	Core::App().domain().activeSessionValue(
 	) | rpl::filter([=](Main::Session *session) {
@@ -1344,10 +1346,10 @@ void ChatBackground::reapplyWithNightMode(
 				Local::writeTheme(saved);
 			}
 			ClearApplying();
-			Zengram::Look::HoldRuneTheme(true);
+			Zengram::Look::HoldThemeMarks(true);
 			keepApplied(saved.object, settingExactTheme);
-			ApplyRuneMark(saved.object.content);
-			Zengram::Look::HoldRuneTheme(false);
+			ApplyThemeMarks(saved.object.content);
+			Zengram::Look::HoldThemeMarks(false);
 			if (tile() != _tileForRevert || nightModeChanged) {
 				Local::writeSettings();
 			}
@@ -1468,10 +1470,10 @@ void KeepApplied() {
 	const auto saved = std::move(GlobalApplying.data);
 	Local::writeTheme(saved);
 	ClearApplying();
-	Zengram::Look::HoldRuneTheme(true);
+	Zengram::Look::HoldThemeMarks(true);
 	Background()->keepApplied(saved.object, true);
 	ApplyZengramLook(saved.object.content);
-	Zengram::Look::HoldRuneTheme(false);
+	Zengram::Look::HoldThemeMarks(false);
 }
 
 void KeepFromEditor(
@@ -1533,13 +1535,30 @@ bool IsZenTheme() {
 	return (i != end(schemes)) && IsZenType(i->type);
 }
 
-bool IsRuneTheme() {
+namespace {
+
+// A theme saved by the editor has another path, but keeps the mark.
+[[nodiscard]] bool IsMarkedTheme(EmbeddedType type, bool marked) {
 	const auto &path = Background()->themeObject().pathAbsolute;
 	const auto schemes = EmbeddedThemes();
 	const auto i = ranges::find(schemes, path, &EmbeddedScheme::path);
 	return (i != end(schemes))
-		? (i->type == EmbeddedType::Runes)
-		: (!path.isEmpty() && Zengram::Look::Current().runeTheme);
+		? (i->type == type)
+		: (!path.isEmpty() && marked);
+}
+
+} // namespace
+
+bool IsRuneTheme() {
+	return IsMarkedTheme(
+		EmbeddedType::Runes,
+		Zengram::Look::Current().runeTheme);
+}
+
+bool IsRainTheme() {
+	return IsMarkedTheme(
+		EmbeddedType::Rain,
+		Zengram::Look::Current().rainTheme);
 }
 
 bool IsNonDefaultBackground() {

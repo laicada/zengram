@@ -2998,6 +2998,12 @@ PRIVATE
     zengram/zengram_peer_time.h
     zengram/zengram_peers.cpp
     zengram/zengram_peers.h
+    zengram/zengram_rain_event.cpp
+    zengram/zengram_rain_event.h
+    zengram/zengram_rain_paint.cpp
+    zengram/zengram_rain_paint.h
+    zengram/zengram_rain_theme.cpp
+    zengram/zengram_rain_theme.h
     zengram/zengram_read_delay.cpp
     zengram/zengram_read_delay.h
     zengram/zengram_read_plan.cpp
@@ -3026,6 +3032,8 @@ PRIVATE
     zengram/zengram_temporary_join.h
     zengram/zengram_theme_editor.cpp
     zengram/zengram_theme_editor.h
+    zengram/zengram_theme_offer.cpp
+    zengram/zengram_theme_offer.h
     zengram/zengram_search.cpp
     zengram/zengram_search.h
     zengram/zengram_translate.cpp

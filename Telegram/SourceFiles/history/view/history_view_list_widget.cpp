@@ -6215,6 +6215,22 @@ std::optional<QRect> ListWidget::bubbleGeometry(FullMsgId itemId) const {
 	return view->innerGeometry().translated(0, itemTop(view));
 }
 
+std::vector<QRect> ListWidget::visibleBubbles() {
+	auto result = std::vector<QRect>();
+	enumerateItems<EnumItemsDirection::TopToBottom>([&](
+			not_null<Element*> view,
+			int itemtop,
+			int itembottom) {
+		if (!view->data()->isService()
+			&& !view->unwrapped()
+			&& !view->isHiddenByGroup()) {
+			result.push_back(view->innerGeometry().translated(0, itemtop));
+		}
+		return true;
+	});
+	return result;
+}
+
 int ListWidget::itemTop(not_null<const Element*> view) const {
 	if (_aboutView && view == _aboutView->view()) {
 		return _aboutView->top;

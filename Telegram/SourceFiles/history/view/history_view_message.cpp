@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_rain_theme.h"
 #include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_runes.h"
 #include "ui/item_text_options.h"
@@ -1838,6 +1839,10 @@ int Message::marginBottom() const {
 void Message::draw(QPainter &p, PaintContext context) const {
 	auto g = countGeometry();
 	if (g.width() < 1) {
+		return;
+	} else if (Zengram::PaintRainMessage(p, this, context, [&](
+			QPainter &q,
+			const PaintContext &inner) { draw(q, inner); })) {
 		return;
 	}
 

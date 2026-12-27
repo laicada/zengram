@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rect.h"
 
 #include "zengram/zengram_look.h"
+#include "zengram/zengram_rain_paint.h"
 #include "zengram/zengram_rune_paint.h"
 #include "zengram/zengram_rune_theme.h"
 
@@ -371,6 +372,50 @@ void PaintRuneWaveform(
 	}
 }
 
+// Thin streaks of rain, not quite even.
+void PaintRainWaveform(
+		QPainter &p,
+		const VoiceWaveform *waveform,
+		int waveMax,
+		int availableWidth,
+		float64 progress,
+		float64 hoverProgress,
+		const QColor &active,
+		const QColor &inactive) {
+	const auto unit = Zengram::RuneUnit();
+	const auto count = std::max(int(availableWidth / (4.4 * unit)), 1);
+	const auto step = availableWidth / float64(count);
+	const auto size = waveform ? int(waveform->size()) : 0;
+	const auto highest = st::msgWaveformMax + 2. * st::lineWidth;
+	auto hq = PainterHighQualityEnabler(p);
+	for (auto i = 0; i != count; ++i) {
+		auto loud = 0;
+		const auto from = size * i / count;
+		const auto till = std::max(size * (i + 1) / count, from + 1);
+		for (auto j = from; j < std::min(till, size); ++j) {
+			loud = std::max(loud, int(waveform->at(j)));
+		}
+		const auto uneven = 0.82 + 0.18 * ((i * 37 % 11) / 10.);
+		const auto height = std::max(
+			highest * uneven * loud / (waveMax + 1.),
+			1.5 * st::msgWaveformMin);
+		const auto center = (i + 0.5) / count;
+		const auto lit = (center <= progress);
+		const auto hovered = (center <= hoverProgress);
+		auto color = (lit || hovered) ? active : inactive;
+		if (hoverProgress >= 0. && hovered != lit) {
+			color.setAlphaF(color.alphaF() * 0.7);
+		}
+		Zengram::RainPaint::PaintStreak(
+			p,
+			i * step,
+			st::lineWidth + (highest - height) / 2.,
+			height,
+			1.9 * unit,
+			color);
+	}
+}
+
 void PaintWaveform(
 		QPainter &p,
 		const PaintContext &context,
@@ -404,6 +449,18 @@ void PaintWaveform(
 		: ::Media::Player::kWaveformSamplesCount;
 	if (!ttl && Zengram::Look::RuneEffect(Zengram::Look::Rune::Voice)) {
 		PaintRuneWaveform(
+			p,
+			wf,
+			wf ? voiceData->wavemax : 0,
+			availableWidth,
+			progress,
+			hoverProgress,
+			active->c,
+			inactive->c);
+		return;
+	} else if (!ttl
+		&& Zengram::Look::RainEffect(Zengram::Look::Rain::Wave)) {
+		PaintRainWaveform(
 			p,
 			wf,
 			wf ? voiceData->wavemax : 0,

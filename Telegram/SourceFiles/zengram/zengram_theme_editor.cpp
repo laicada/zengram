@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_palette.h"
+#include "zengram/zengram_rain_event.h"
 #include "zengram/zengram_rune_awakening.h"
 #include "zengram/zengram_settings.h"
 
@@ -63,6 +64,7 @@ enum class Tab {
 	Background,
 	Zen,
 	Runes, // Only while the rune theme is on.
+	Rain, // The same for the rain theme.
 };
 
 enum class ZenBackground {
@@ -83,6 +85,7 @@ struct Preset {
 		{ "ZEN Obsidian", "ZEN Обсидиан", EmbeddedType::ZenObsidian },
 		{ "ZEN Depth", "ZEN Глубина", EmbeddedType::ZenDepth },
 		{ "Runes", "Руны", EmbeddedType::Runes },
+		{ "Rain", "Дождь", EmbeddedType::Rain },
 		{ "Zengram black", "Чёрная Zengram", std::nullopt },
 		{ "Telegram night", "Ночная Telegram", EmbeddedType::Night },
 		{ "Telegram day", "Дневная Telegram", EmbeddedType::Default },
@@ -106,6 +109,7 @@ protected:
 	void resizeEvent(QResizeEvent *e) override;
 
 private:
+	[[nodiscard]] Tab activeTab() const;
 	void showTab(Tab tab);
 	void fillColors(not_null<Ui::VerticalLayout*> container);
 	void fillBubbles(not_null<Ui::VerticalLayout*> container);
@@ -113,8 +117,10 @@ private:
 	void fillBackground(not_null<Ui::VerticalLayout*> container);
 	void fillZen(not_null<Ui::VerticalLayout*> container);
 	void fillRunes(not_null<Ui::VerticalLayout*> container);
+	void fillRain(not_null<Ui::VerticalLayout*> container);
+	void addRainEvent(not_null<Ui::VerticalLayout*> container);
 
-	void refreshTabs(bool runes);
+	void refreshTabs();
 	void addRuneGlow(not_null<Ui::VerticalLayout*> container);
 	void changeRuneGlow(Window::Theme::RuneGlow glow);
 
@@ -197,24 +203,26 @@ Editor::Editor(QWidget*, not_null<Window::Controller*> window)
 	});
 	_close->show(anim::type::instant);
 
-	refreshTabs(Look::RuneTheme());
+	refreshTabs();
 	_tabs->sectionActivated(
-	) | rpl::on_next([=](int index) {
-		showTab(Tab(index));
+	) | rpl::on_next([=] {
+		showTab(activeTab());
 	}, lifetime());
 
 	_save->setClickedCallback([=] {
 		save();
 	});
 
-	Look::RuneThemeValue() | rpl::skip(1) | rpl::on_next([=] {
+	rpl::merge(
+		Look::RuneThemeValue() | rpl::skip(1),
+		Look::RainThemeValue() | rpl::skip(1)
+	) | rpl::on_next([=] {
 		// The tab can be hidden by one of its own buttons.
 		crl::on_main(this, [=] {
-			const auto runes = Look::RuneTheme();
-			if (!runes && (Tab(_tabs->activeSection()) == Tab::Runes)) {
+			if (_tabs->activeSection() >= int(Tab::Runes)) {
 				_tabs->setActiveSectionFast(int(Tab::Colors));
 			}
-			refreshTabs(runes);
+			refreshTabs();
 		});
 	}, lifetime());
 
@@ -222,7 +230,15 @@ Editor::Editor(QWidget*, not_null<Window::Controller*> window)
 	resizeToWidth(st::windowMinWidth);
 }
 
-void Editor::refreshTabs(bool runes) {
+Tab Editor::activeTab() const {
+	// The last tab is for one of the two themes.
+	const auto result = Tab(_tabs->activeSection());
+	return (result == Tab::Runes && Look::RainTheme())
+		? Tab::Rain
+		: result;
+}
+
+void Editor::refreshTabs() {
 	auto sections = std::vector<QString>{
 		Tr("Colors", "Цвета"),
 		Tr("Messages", "Сообщения"),
@@ -230,8 +246,10 @@ void Editor::refreshTabs(bool runes) {
 		Tr("Chat", "Фон"),
 		u"ZEN"_q,
 	};
-	if (runes) {
+	if (Look::RuneTheme()) {
 		sections.push_back(Tr("Runes", "Руны"));
+	} else if (Look::RainTheme()) {
+		sections.push_back(Tr("Rain", "Дождь"));
 	}
 	_tabs->setSections(sections);
 	if (width() > 0) {
@@ -256,6 +274,7 @@ void Editor::showTab(Tab tab) {
 	case Tab::Background: fillBackground(raw); break;
 	case Tab::Zen: fillZen(raw); break;
 	case Tab::Runes: fillRunes(raw); break;
+	case Tab::Rain: fillRain(raw); break;
 	}
 	Ui::AddSkip(raw);
 	_inner = _scroll->setOwnedWidget(std::move(content));
@@ -454,6 +473,7 @@ void Editor::fillBackground(not_null<Ui::VerticalLayout*> container) {
 	Ui::AddSkip(container);
 	Ui::AddDivider(container);
 	Ui::AddSkip(container);
+	addRainEvent(container);
 	Ui::AddSubsectionTitle(container, rpl::single(Tr("Winter", "Зима")));
 	addToggle(container, Tr("Snow", "Снег"), &Values::winterSnow);
 	addToggle(container, Tr("Garlands", "Гирлянды"), &Values::winterGarlands);
@@ -608,6 +628,111 @@ void Editor::fillRunes(not_null<Ui::VerticalLayout*> container) {
 		[=] { ShowRuneAwakening(_window); });
 }
 
+void Editor::fillRain(not_null<Ui::VerticalLayout*> container) {
+	const auto divider = [&] {
+		Ui::AddSkip(container);
+		Ui::AddDivider(container);
+		Ui::AddSkip(container);
+	};
+	const auto title = [&](const QString &text) {
+		Ui::AddSubsectionTitle(container, rpl::single(text));
+	};
+	Ui::AddSkip(container);
+	title(Tr("Lightning", "Молния"));
+	addToggle(
+		container,
+		Tr("From messages", "От сообщений"),
+		&Values::rainBolt);
+	addSlider(
+		container,
+		Tr("Chance", "Шанс"),
+		0,
+		100,
+		5,
+		Look::Current().rainBoltChance,
+		u"%"_q,
+		[](Values &values, int value) { values.rainBoltChance = value; });
+	Ui::AddSkip(container);
+	Ui::AddDividerText(container, rpl::single(Tr(
+		"Mentions and replies to you always bring it.",
+		"Упоминание и ответ вам дают её всегда.")));
+	Ui::AddSkip(container);
+	title(Tr("Chat background", "Фон чата"));
+	addToggle(
+		container,
+		Tr("Drops break on messages", "Капли бьются о сообщения"),
+		&Values::rainHits);
+	addToggle(
+		container,
+		Tr("Gust of wind on sending", "Порыв ветра при отправке"),
+		&Values::rainGust);
+	addToggle(
+		container,
+		Tr("Rain calms down while you type", "Дождь стихает, пока вы пишете"),
+		&Values::rainCalm);
+	addToggle(
+		container,
+		Tr("Rain follows the voice", "Дождь идёт в такт голосовому"),
+		&Values::rainListen);
+	divider();
+	title(Tr("Messages", "Сообщения"));
+	addToggle(
+		container,
+		Tr("First the outline, then the text", "Сначала контур, потом текст"),
+		&Values::rainBorn);
+	addToggle(
+		container,
+		Tr("Deleted ones are washed away", "Удалённые смывает дождём"),
+		&Values::rainWash);
+	addToggle(
+		container,
+		Tr("Voice messages in streaks", "Голосовые из струй"),
+		&Values::rainWave);
+	addToggle(
+		container,
+		Tr("Drops instead of \"typing\" dots", "Капли вместо точек «печатает»"),
+		&Values::rainDrops);
+	Ui::AddSkip(container);
+	Ui::AddDividerText(container, rpl::single(Tr(
+		"Every chat has its own rain, and it changes by itself.",
+		"В каждом чате свой дождь, и сила его меняется сама.")));
+	Ui::AddSkip(container);
+	addButton(
+		container,
+		Tr("Show how the rain starts", "Показать начало дождя"),
+		[=] { ShowRainOpening(); });
+}
+
+void Editor::addRainEvent(not_null<Ui::VerticalLayout*> container) {
+	const auto going = RainEventGoing() && !Look::RainTheme();
+	if (!going && !RainPreviewAvailable()) {
+		return;
+	}
+	Ui::AddSubsectionTitle(container, rpl::single(Tr("Rain", "Дождь")));
+	if (going) {
+		const auto toggle = container->add(object_ptr<Ui::SettingsButton>(
+			container,
+			rpl::single(Tr("Rain in chats", "Дождь в чатах")),
+			st::settingsButtonNoIcon));
+		toggle->toggleOn(EnabledValue(
+			Option::RainEvent
+		))->toggledChanges() | rpl::on_next([](bool enabled) {
+			SetEnabled(Option::RainEvent, enabled);
+		}, toggle->lifetime());
+	}
+	if (RainPreviewAvailable()) {
+		addButton(
+			container,
+			Tr("Show the whole rain event", "Показать весь ивент дождя"),
+			[=] { PreviewRainEvent(); });
+	}
+	Ui::AddSkip(container);
+	Ui::AddDividerText(container, rpl::single(Tr(
+		"It goes for a few days in chats with any theme.",
+		"Идёт несколько дней в чатах с любой темой.")));
+	Ui::AddSkip(container);
+}
+
 void Editor::addRuneGlow(not_null<Ui::VerticalLayout*> container) {
 	using Window::Theme::RuneGlow;
 	const auto now = st::windowActiveTextFg->c.hsvHue();
@@ -665,6 +790,7 @@ void Editor::changeRuneGlow(Window::Theme::RuneGlow glow) {
 		rebase();
 		_savedPalette = style::main_palette::save();
 		_savedLook.runeTheme = Look::Current().runeTheme;
+		_savedLook.rainTheme = Look::Current().rainTheme;
 		return;
 	}
 	// The theme has own colors, keep them and take only the glow.
@@ -933,11 +1059,13 @@ void Editor::applyPreset(const Preset &preset) {
 	_savedPalette = style::main_palette::save();
 	_paletteDirty = false;
 	_savedLook.runeTheme = Look::Current().runeTheme;
+	_savedLook.rainTheme = Look::Current().rainTheme;
 }
 
 QByteArray Editor::pack() const {
 	auto look = Look::Current();
 	look.runeTheme = Look::RuneTheme();
+	look.rainTheme = Look::RainTheme();
 	return Window::Theme::CollectForExport(
 		Palette::Content(*style::main_palette::get()),
 		Look::Serialize(look));
@@ -1000,7 +1128,7 @@ void Editor::importTheme() {
 			_savedPalette = style::main_palette::save();
 			_savedLook = Look::Current();
 			_paletteDirty = false;
-			showTab(Tab(_tabs->activeSection()));
+			showTab(activeTab());
 		}));
 }
 

@@ -8,20 +8,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/call_delayed.h"
 #include "core/application.h"
-#include "core/core_settings.h"
 #include "dialogs/dialogs_key.h"
 #include "data/data_peer.h"
-#include "data/data_session.h"
 #include "main/main_session.h"
 #include "mainwindow.h"
 #include "ui/effects/animations.h"
 #include "ui/layers/generic_box.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
-#include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
-#include "ui/widgets/labels.h"
-#include "ui/wrap/vertical_layout.h"
 #include "window/themes/window_theme.h"
 #include "window/themes/window_themes_embedded.h"
 #include "window/window_controller.h"
@@ -30,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_rune_paint.h"
 #include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_theme_offer.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
@@ -58,127 +54,28 @@ void SetAftermath(bool active) {
 	Window::Theme::Background()->appliedEditedPalette();
 }
 
-void TurnRuneThemeOn() {
-	using namespace Window::Theme;
-	const auto list = EmbeddedThemes();
-	const auto i = ranges::find(
-		list,
-		EmbeddedType::Runes,
-		&EmbeddedScheme::type);
-	if (i == end(list)) {
-		return;
-	}
-	auto &settings = Core::App().settings();
-	if (settings.systemDarkModeEnabled()
-		&& !settings.systemDarkMode().value_or(true)) {
-		// Following the system would refuse to change the mode.
-		settings.setSystemDarkModeEnabled(false);
-		Core::App().saveSettingsDelayed();
-	}
-	if (IsNightMode()) {
-		ApplyDefaultWithPath(i->path);
-	} else {
-		ToggleNightMode(i->path);
-	}
-	KeepApplied();
-}
-
 void OfferBox(not_null<Ui::GenericBox*> box) {
-	box->setNoContentMargin(true);
-	box->setWidth(st::boxWidth);
-
-	const auto unit = RuneUnit();
-	const auto container = box->verticalLayout();
-	const auto seal = container->add(object_ptr<Ui::RpWidget>(container));
-	seal->resize(0, int(96 * unit));
-	seal->paintRequest() | rpl::on_next([=] {
-		auto p = QPainter(seal);
-		RunePaint::PaintSeal(
-			p,
-			QRectF(seal->rect()).marginsRemoved(
-				{ 0., 22. * unit, 0., 14. * unit }),
-			kDefaultSeal,
-			RuneColor(),
-			1.);
-	}, seal->lifetime());
-
-	const auto centered = [&](
-			const QString &text,
-			const style::FlatLabel &labelSt,
-			style::margins margin) {
-		container->add(
-			object_ptr<Ui::FlatLabel>(container, text, labelSt),
-			margin,
-			style::al_top);
-	};
-	const auto side = st::boxRowPadding.left();
-	centered(
-		Tr("Not all the runes are gone", "Не все руны ушли"),
-		st::boxTitle,
-		{ side, 0, side, int(8 * unit) });
-	centered(
-		Tr(
+	ThemeOfferBox(box, {
+		.picture = [](QPainter &p, QRectF rect) {
+			RunePaint::PaintSeal(p, rect, kDefaultSeal, RuneColor(), 1.);
+		},
+		.title = Tr("Not all the runes are gone", "Не все руны ушли"),
+		.about = Tr(
 			"In the rune theme they stay alive: they light up from messages, "
 			"form the text and crumble.",
 			"В рунной теме они остаются жить: загораются от сообщений, "
 			"складываются в текст и рассыпаются."),
-		st::boxLabel,
-		{ side, 0, side, int(18 * unit) });
-
-	const auto accepted = std::make_shared<bool>(false);
-	const auto add = [&](
-			const QString &text,
-			const style::RoundButton &buttonSt,
-			Fn<void()> callback) {
-		const auto button = container->add(
-			object_ptr<Ui::RoundButton>(
-				container,
-				rpl::single(text),
-				buttonSt),
-			{ side, 0, side, int(8 * unit) });
-		button->setTextTransform(
-			Ui::RoundButtonTextTransform::NoTransform);
-		button->setClickedCallback(std::move(callback));
-		return button;
-	};
-	const auto yes = add(
-		Tr("Turn on the rune theme", "Включить рунную тему"),
-		st::defaultActiveButton,
-		[=] { *accepted = true; box->closeBox(); });
-	add(
-		Tr("Leave as it was", "Оставить как было"),
-		st::defaultLightButton,
-		[=] { box->closeBox(); });
-	container->widthValue() | rpl::on_next([=](int width) {
-		for (const auto child : container->children()) {
-			if (const auto button = dynamic_cast<Ui::RoundButton*>(child)) {
-				button->setFullWidth(width - 2 * side);
-			}
-		}
-	}, container->lifetime());
-	centered(
-		Tr(
-			"You can turn it on later in Zengram settings, Appearance.",
-			"Включить можно и позже, во «Внешнем виде»."),
-		st::boxDividerLabel,
-		{ side, int(4 * unit), side, int(18 * unit) });
-
-	box->setFocusCallback([=] { yes->setFocus(); });
-	// However the box is closed, the last runes must not stay forever.
-	box->lifetime().add([=] {
-		const auto on = *accepted;
-		crl::on_main([=] {
-			if (Core::Quitting()) {
-				return;
-			}
+		.accept = Tr("Turn on the rune theme", "Включить рунную тему"),
+		.done = [](bool on) {
+			// The last runes must not stay forever.
 			if (on) {
-				TurnRuneThemeOn();
+				TurnThemeOn(Window::Theme::EmbeddedType::Runes);
 			}
 			SetAftermath(false);
 			if (on) {
 				RuneLightEverywhere();
 			}
-		});
+		},
 	});
 }
 
@@ -398,18 +295,6 @@ private:
 
 };
 
-[[nodiscard]] bool CanShow(not_null<Window::Controller*> window) {
-	const auto controller = window->sessionController();
-	const auto widget = window->widget();
-	return controller
-		&& !window->locked()
-		&& !Core::App().passcodeLocked()
-		&& !window->isLayerShown()
-		&& widget->isActive()
-		&& !widget->isMinimized()
-		&& !controller->session().data().chatsList()->empty();
-}
-
 [[nodiscard]] RunePaint::Seal SealFor(
 		not_null<Window::SessionController*> controller) {
 	const auto peer = controller->activeChatCurrent().peer();
@@ -424,7 +309,7 @@ void Wait(not_null<Window::Controller*> window, crl::time delay) {
 	base::call_delayed(delay, window->widget(), [=] {
 		if (AwakeningShown()) {
 			return;
-		} else if (!CanShow(window)) {
+		} else if (!CanOfferTheme(window)) {
 			Wait(window, kNextDelay);
 			return;
 		}

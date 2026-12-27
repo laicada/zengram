@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_memento.h"
 #include "window/section_widget.h"
 #include "zengram/zengram_message_rings.h"
+#include "zengram/zengram_rain_theme.h"
 #include "zengram/zengram_rune_theme.h"
 
 class QPainter;
@@ -367,6 +368,9 @@ private:
 	void finishSending(const Api::SendOptions &options);
 	void setupSendingLanding();
 	[[nodiscard]] std::optional<QRect> zenRingBubble(FullMsgId itemId) const;
+	[[nodiscard]] QRect rainArea() const;
+	[[nodiscard]] std::vector<QRect> rainBubbles();
+	[[nodiscard]] Ui::InputField *rainField() const;
 	[[nodiscard]] bool showsNewItem(not_null<HistoryItem*> item) const;
 	[[nodiscard]] bool showsSendingItem(not_null<HistoryItem*> item) const;
 
@@ -613,6 +617,16 @@ private:
 		[=](FullMsgId itemId) { return zenRingBubble(itemId); },
 		[=](QPointF center) {
 			Zengram::RuneLight(controller(), this, center);
+		},
+	};
+	Zengram::Rain _rain{
+		this,
+		controller(),
+		{
+			.area = [=] { return rainArea(); },
+			.bubbles = [=] { return rainBubbles(); },
+			.history = [=]() -> History* { return _history; },
+			.field = [=] { return rainField(); },
 		},
 	};
 	std::unique_ptr<ComposeSearch> _composeSearch;

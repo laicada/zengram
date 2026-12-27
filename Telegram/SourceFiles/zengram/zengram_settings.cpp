@@ -85,6 +85,7 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::CopyCode, "copy_code", false },
 	OptionInfo{ Option::HideServiceNoise, "hide_service_noise", false },
 	OptionInfo{ Option::PeerTime, "peer_time", false },
+	OptionInfo{ Option::RainEvent, "rain_event", true },
 	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 
@@ -115,6 +116,8 @@ struct State {
 	QStringList keywordsList;
 	QString translateTo;
 	bool awakeningShown = false;
+	TimeId rainEventSeen = 0;
+	TimeId rainEventOffered = 0;
 	QByteArray namesSalt;
 };
 
@@ -171,6 +174,9 @@ void Load(State &state) {
 	ParseKeywords(state);
 	state.translateTo = object.value(u"translate_to"_q).toString();
 	state.awakeningShown = object.value(u"awakening_shown"_q).toBool();
+	state.rainEventSeen = object.value(u"rain_event_seen"_q).toInt();
+	state.rainEventOffered = object.value(
+		u"rain_event_offered"_q).toInt();
 	state.namesSalt = QByteArray::fromBase64(
 		object.value(u"names_salt"_q).toString().toLatin1());
 }
@@ -209,6 +215,8 @@ void Save() {
 	object.insert(u"keywords"_q, Loaded().keywords.current());
 	object.insert(u"translate_to"_q, Loaded().translateTo);
 	object.insert(u"awakening_shown"_q, Loaded().awakeningShown);
+	object.insert(u"rain_event_seen"_q, Loaded().rainEventSeen);
+	object.insert(u"rain_event_offered"_q, Loaded().rainEventOffered);
 	if (!Loaded().namesSalt.isEmpty()) {
 		object.insert(
 			u"names_salt"_q,
@@ -539,6 +547,26 @@ bool AwakeningShown() {
 
 void SetAwakeningShown() {
 	Loaded().awakeningShown = true;
+	Save();
+}
+
+TimeId RainEventSeen() {
+	return Loaded().rainEventSeen;
+}
+
+void SetRainEventSeen(TimeId start) {
+	if (Loaded().rainEventSeen != start) {
+		Loaded().rainEventSeen = start;
+		Save();
+	}
+}
+
+TimeId RainEventOffered() {
+	return Loaded().rainEventOffered;
+}
+
+void SetRainEventOffered(TimeId start) {
+	Loaded().rainEventOffered = start;
 	Save();
 }
 

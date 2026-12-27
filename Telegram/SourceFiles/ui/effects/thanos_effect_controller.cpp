@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "ui/chat/chat_style.h"
 #include "ui/effects/thanos_effect.h"
+#include "zengram/zengram_rain_theme.h"
 #include "zengram/zengram_rune_theme.h"
 
 #include <QtGui/QPainter>
@@ -25,6 +26,15 @@ constexpr auto kBaseDuration = crl::time(400);
 constexpr auto kPerPixelDuration = float64(0.15);
 constexpr auto kMaxDuration = crl::time(600);
 constexpr auto kPendingAttempts = 4;
+
+// The place of a message that is washed away stays empty for a while.
+constexpr auto kWashedDuration = crl::time(950);
+constexpr auto kWashedWait = 0.5;
+
+// Effects of Zengram that work without OpenGL.
+[[nodiscard]] bool OwnEffects() {
+	return Zengram::RuneCrumbles() || Zengram::RainWashes();
+}
 
 [[nodiscard]] bool IsStarGiftService(not_null<const HistoryItem*> item) {
 	const auto media = item->media();
@@ -52,7 +62,7 @@ ThanosEffectController::~ThanosEffectController() {
 
 void ThanosEffectController::captureItemsBatch(
 		const std::vector<not_null<HistoryItem*>> &items) {
-	if ((!ThanosEffect::Supported() && !Zengram::RuneCrumbles())
+	if ((!ThanosEffect::Supported() && !OwnEffects())
 		|| !ThanosEffect::WindowVisible(_delegate.window())) {
 		return;
 	}
@@ -115,7 +125,7 @@ void ThanosEffectController::commitAnnouncedRemovals(
 
 void ThanosEffectController::captureOnRemoval(
 		not_null<const HistoryItem*> item) {
-	if (!ThanosEffect::Supported() && !Zengram::RuneCrumbles()) {
+	if (!ThanosEffect::Supported() && !OwnEffects()) {
 		return;
 	} else if (!ThanosEffect::WindowVisible(_delegate.window())) {
 		clearPreCaptured();
@@ -275,7 +285,9 @@ bool ThanosEffectController::captureView(
 		topLevel,
 		QPoint(0, adjustedScreenTop + captureTop));
 	const auto geometry = QRect(globalPos, QSize(viewWidth, captureHeight));
-	if (Zengram::RuneCrumble(topLevel, item, geometry, paint)) {
+	const auto bubble = view->innerGeometry().translated(0, -captureTop);
+	if (Zengram::RuneCrumble(topLevel, item, geometry, paint)
+		|| Zengram::RainWash(topLevel, item, geometry, bubble, paint)) {
 		return true;
 	} else if (!ThanosEffect::Supported()) {
 		return false;
@@ -374,18 +386,24 @@ void ThanosEffectController::startCollapseAnimation(
 		float64(kBaseDuration),
 		float64(kMaxDuration)));
 
+	const auto washed = Zengram::RainWashes();
+	const auto waited = [](float64 delta, float64 dt) {
+		return anim::halfSine(
+			delta,
+			std::max(dt - kWashedWait, 0.) / (1. - kWashedWait));
+	};
 	_collapseAnimation.start(
 		[=] { collapseAnimationCallback(); },
 		0.,
 		1.,
-		duration,
-		anim::halfSine);
+		washed ? kWashedDuration : duration,
+		washed ? waited : anim::halfSine);
 
 	syncCollapseGapsToHost();
 }
 
 void ThanosEffectController::collapseAnimationCallback() {
-	if (ThanosEffect::FailedOnce() && !Zengram::RuneCrumbles()) {
+	if (ThanosEffect::FailedOnce() && !OwnEffects()) {
 		handleEffectFailure();
 		return;
 	}

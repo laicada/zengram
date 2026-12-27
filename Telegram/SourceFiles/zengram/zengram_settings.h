@@ -57,6 +57,7 @@ enum class Option {
 	CopyCode,         // "Copy code" button in notifications.
 	HideServiceNoise, // Hide "joined", "left", "pinned" in groups.
 	PeerTime,         // Local time of a person near the name.
+	RainEvent,        // The rain in all the chats while the event goes (on).
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 
@@ -108,6 +109,13 @@ void SetTranslateTo(const QString &code);
 // The rune awakening is shown only once.
 [[nodiscard]] bool AwakeningShown();
 void SetAwakeningShown();
+
+// The start of the last rain event that was seen and of the last one after
+// which the rain theme was offered.
+[[nodiscard]] TimeId RainEventSeen();
+void SetRainEventSeen(TimeId start);
+[[nodiscard]] TimeId RainEventOffered();
+void SetRainEventOffered(TimeId start);
 
 // Keywords: comma separated, matched case-insensitively.
 [[nodiscard]] QString KeywordsText();

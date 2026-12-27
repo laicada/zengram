@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_media_preview.h"
 #include "window/window_session_controller.h"
 #include "window/window_setup_email.h"
+#include "zengram/zengram_rain_event.h"
 #include "zengram/zengram_rune_awakening.h"
 
 #include "styles/style_window.h"
@@ -364,6 +365,7 @@ void MainWindow::setupMain(
 		strong->hideAllAnimatedRun();
 	}
 	Zengram::ScheduleRuneAwakening(&controller());
+	Zengram::ScheduleRainOffer(&controller());
 }
 
 void MainWindow::showSettings() {

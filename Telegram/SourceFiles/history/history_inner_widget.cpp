@@ -5994,6 +5994,22 @@ void HistoryInner::clearChooseReportReason() {
 	_chooseForReportReason = std::nullopt;
 }
 
+std::vector<QRect> HistoryInner::visibleBubbles() {
+	auto result = std::vector<QRect>();
+	enumerateItems<EnumItemsDirection::TopToBottom>([&](
+			not_null<Element*> view,
+			int itemtop,
+			int itembottom) {
+		if (!view->data()->isService()
+			&& !view->unwrapped()
+			&& !view->isHiddenByGroup()) {
+			result.push_back(view->innerGeometry().translated(0, itemtop));
+		}
+		return true;
+	});
+	return result;
+}
+
 auto HistoryInner::viewByItem(const HistoryItem *item) const -> Element* {
 	return !item
 		? nullptr

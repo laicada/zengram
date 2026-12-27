@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
 #include "zengram/zengram_look.h"
+#include "zengram/zengram_rain_theme.h"
 #include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_water.h"
 
@@ -60,6 +61,7 @@ constexpr auto kZenWaterFrameDelay = crl::time(66);
 
 [[nodiscard]] bool SnowAnimated() {
 	return Zengram::Look::WinterSnow()
+		&& !Zengram::Raining()
 		&& !PowerSaving::On(PowerSaving::kChatBackground);
 }
 
@@ -536,6 +538,7 @@ void SectionWidget::PaintBackground(
 	}
 	auto p = QPainter(widget);
 	p.setClipRect(clip);
+	Zengram::PaintRainBackground(p, controller, theme, clip);
 	p.translate(0, controller->content()->backgroundFromY());
 	PaintWinter(p, QSize(widget->width(), controller->content()->height()));
 }

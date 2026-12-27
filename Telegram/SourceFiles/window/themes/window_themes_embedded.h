@@ -28,6 +28,7 @@ enum class EmbeddedType {
 	ZenObsidian,
 	ZenDepth,
 	Runes,
+	Rain,
 };
 
 // Zengram: ZEN and its variants share the ZEN effects.

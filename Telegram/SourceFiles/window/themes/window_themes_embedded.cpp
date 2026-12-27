@@ -299,6 +299,14 @@ style::colorizer ColorizerFrom(
 		} };
 		result.lightnessMin = 64;
 		break;
+	case EmbeddedType::Rain:
+		result.keepContrast = base::flat_map<QLatin1String, Pair>{ {
+			{ qstr("activeButtonFg"), Pair{ cColor("5b626b"), cColor("0b0d0f") } }, // activeButtonBg, windowBg
+			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("7b838d"), cColor("0b0d0f") } }, // profileVerifiedCheckBg, windowBg
+			{ qstr("overviewCheckFgActive"), Pair{ cColor("7b838d"), cColor("0b0d0f") } }, // overviewCheckBgActive
+		} };
+		result.lightnessMin = 64;
+		break;
 	}
 	ApplyColorizerAccent(result, color);
 	return result;
@@ -487,6 +495,19 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
 			":/gui/zengram-runes.tdesktop-theme",
 			qColor("6d7ca3")
 		},
+		EmbeddedScheme{
+			EmbeddedType::Rain,
+			qColor("0b0d0f"),
+			qColor("2d3136"),
+			qColor("1a1d20"),
+			qColor("6b6e72"),
+			qColor("cdd4dd"),
+			rpl::deferred([] {
+				return rpl::single(ZenVariantName("Rain", "Дождь"));
+			}),
+			":/gui/zengram-rain.tdesktop-theme",
+			qColor("7b838d")
+		},
 	};
 }
 
@@ -597,6 +618,17 @@ std::vector<QColor> DefaultAccentColors(EmbeddedType type) {
 			qColor("a09a78"),
 			qColor("6399b0"),
 			qColor("7d838c"),
+		};
+	case EmbeddedType::Rain:
+		return {
+			qColor("6b7da8"),
+			qColor("6399b0"),
+			qColor("6f9a8a"),
+			qColor("8a80b0"),
+			qColor("a77f96"),
+			qColor("a87a7a"),
+			qColor("a8916f"),
+			qColor("a09a78"),
 		};
 	}
 	Unexpected("Type in Window::Theme::AccentColors.");
@@ -907,6 +939,7 @@ bool AccentColors::setFromSerialized(const QByteArray &serialized) {
 		case EmbeddedType::ZenObsidian:
 		case EmbeddedType::ZenDepth:
 		case EmbeddedType::Runes:
+		case EmbeddedType::Rain:
 			data.emplace(uncheckedType, color);
 			break;
 		default:

@@ -29,8 +29,9 @@ struct State {
 	Values values;
 	rpl::event_stream<> changes;
 	rpl::variable<bool> runeTheme;
+	rpl::variable<bool> rainTheme;
 	bool runeAftermath = false;
-	bool runeHeld = false;
+	bool marksHeld = false;
 };
 
 [[nodiscard]] State &Instance() {
@@ -82,6 +83,17 @@ struct State {
 	result.insert(u"rune_voice"_q, values.runeVoice);
 	result.insert(u"rune_seal"_q, values.runeSeal);
 	result.insert(u"rune_sound"_q, values.runeSound);
+	result.insert(u"rain_theme"_q, values.rainTheme);
+	result.insert(u"rain_bolt_chance"_q, values.rainBoltChance);
+	result.insert(u"rain_hits"_q, values.rainHits);
+	result.insert(u"rain_bolt"_q, values.rainBolt);
+	result.insert(u"rain_born"_q, values.rainBorn);
+	result.insert(u"rain_gust"_q, values.rainGust);
+	result.insert(u"rain_wash"_q, values.rainWash);
+	result.insert(u"rain_calm"_q, values.rainCalm);
+	result.insert(u"rain_wave"_q, values.rainWave);
+	result.insert(u"rain_listen"_q, values.rainListen);
+	result.insert(u"rain_drops"_q, values.rainDrops);
 	return result;
 }
 
@@ -137,6 +149,17 @@ struct State {
 	flag("rune_voice", result.runeVoice);
 	flag("rune_seal", result.runeSeal);
 	flag("rune_sound", result.runeSound);
+	flag("rain_theme", result.rainTheme);
+	number("rain_bolt_chance", result.rainBoltChance, 0, 100);
+	flag("rain_hits", result.rainHits);
+	flag("rain_bolt", result.rainBolt);
+	flag("rain_born", result.rainBorn);
+	flag("rain_gust", result.rainGust);
+	flag("rain_wash", result.rainWash);
+	flag("rain_calm", result.rainCalm);
+	flag("rain_wave", result.rainWave);
+	flag("rain_listen", result.rainListen);
+	flag("rain_drops", result.rainDrops);
 	return result;
 }
 
@@ -207,7 +230,7 @@ void Set(const Values &values) {
 	}
 	Ui::ResetBubbleCornerMasks();
 	Ui::SetZenEffects(ZenWanted(Window::Theme::IsZenTheme()));
-	RefreshRuneTheme();
+	RefreshThemeMarks();
 	Window::Theme::Background()->appliedEditedPalette();
 	state.changes.fire({});
 }
@@ -257,18 +280,19 @@ rpl::producer<bool> RuneThemeValue() {
 	return Instance().runeTheme.value();
 }
 
-void HoldRuneTheme(bool hold) {
-	Instance().runeHeld = hold;
+void HoldThemeMarks(bool hold) {
+	Instance().marksHeld = hold;
 	if (!hold) {
-		RefreshRuneTheme();
+		RefreshThemeMarks();
 	}
 }
 
-void RefreshRuneTheme() {
-	if (Instance().runeHeld) {
+void RefreshThemeMarks() {
+	if (Instance().marksHeld) {
 		return;
 	}
 	Instance().runeTheme = Window::Theme::IsRuneTheme();
+	Instance().rainTheme = Window::Theme::IsRainTheme();
 	Ui::SetRuneBadges(RuneEffect(Rune::Badges));
 }
 
@@ -309,6 +333,33 @@ bool RuneEffect(Rune effect) {
 	case Rune::Sound: return values.runeSound;
 	}
 	Unexpected("Effect in Zengram::Look::RuneEffect.");
+}
+
+bool RainTheme() {
+	return Instance().rainTheme.current();
+}
+
+rpl::producer<bool> RainThemeValue() {
+	return Instance().rainTheme.value();
+}
+
+bool RainEffect(Rain effect) {
+	if (!RainTheme()) {
+		return false;
+	}
+	const auto &values = Current();
+	switch (effect) {
+	case Rain::Hits: return values.rainHits;
+	case Rain::Bolt: return values.rainBolt;
+	case Rain::Born: return values.rainBorn;
+	case Rain::Gust: return values.rainGust;
+	case Rain::Wash: return values.rainWash;
+	case Rain::Calm: return values.rainCalm;
+	case Rain::Wave: return values.rainWave;
+	case Rain::Listen: return values.rainListen;
+	case Rain::Drops: return values.rainDrops;
+	}
+	Unexpected("Effect in Zengram::Look::RainEffect.");
 }
 
 bool WinterSnow() {

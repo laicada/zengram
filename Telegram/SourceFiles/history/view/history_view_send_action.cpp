@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_options.h"
 
 #include "zengram/zengram_look.h"
+#include "zengram/zengram_rain_paint.h"
 #include "zengram/zengram_rune_paint.h"
 
 #include "styles/style_dialogs.h"
@@ -184,13 +185,23 @@ bool SendActionPainter::paint(
 			= (availableWidth < _animationLeft + extraAnimationWidth)
 				? 0
 				: _animationLeft;
-		_sendActionAnimation.paint(
-			p,
-			color,
-			left + x,
-			y + st::normalFont->ascent,
-			outerWidth,
-			ms);
+		if (!_typing.empty()
+			&& !anim::Disabled()
+			&& Zengram::Look::RainEffect(Zengram::Look::Rain::Drops)) {
+			Zengram::RainPaint::PaintTyping(
+				p,
+				QRectF(left + x, y, animationWidth, st::normalFont->height),
+				color->c,
+				ms);
+		} else {
+			_sendActionAnimation.paint(
+				p,
+				color,
+				left + x,
+				y + st::normalFont->ascent,
+				outerWidth,
+				ms);
+		}
 		// availableWidth should be the same
 		// if an animation is in the middle of text.
 		if (!left) {

@@ -4056,6 +4056,7 @@ void HistoryWidget::setHistory(History *history) {
 		_history = history;
 		_migrated = _history ? _history->migrateFrom() : nullptr;
 		Zengram::RuneChatOpened(_history);
+		_rain.chatOpened();
 		registerDraftSource();
 		if (_history) {
 			setupPreview();
@@ -5047,6 +5048,8 @@ void HistoryWidget::newItemAdded(not_null<HistoryItem*> item) {
 		return;
 	}
 	_zenRings.start(item);
+	_rain.itemAdded(item);
+	Zengram::RainMessageAppears(item);
 	Zengram::RuneMessageAppears(
 		item,
 		item->showNotification() && markingMessagesRead());
@@ -5077,6 +5080,22 @@ std::optional<QRect> HistoryWidget::zenRingBubble(FullMsgId itemId) const {
 	}
 	const auto geometry = view->innerGeometry().translated(0, top);
 	return QRect(_list->mapTo(this, geometry.topLeft()), geometry.size());
+}
+
+QRect HistoryWidget::rainArea() const {
+	return (_list && !_showAnimation && !_scroll->isHidden()) ? _scroll->geometry() : QRect();
+}
+
+std::vector<QRect> HistoryWidget::rainBubbles() {
+	if (!_list || hasPendingResizedItems()) {
+		return {};
+	}
+	auto result = _list->visibleBubbles();
+	const auto shift = _list->mapTo(this, QPoint());
+	for (auto &bubble : result) {
+		bubble.translate(shift);
+	}
+	return result;
 }
 
 void HistoryWidget::maybeMarkReactionsRead(not_null<HistoryItem*> item) {
@@ -12494,6 +12513,7 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	const auto clip = e->rect();
 	if (_list) {
+		_rain.paint(p, clip);
 		_zenRings.paint(p, _scroll->geometry().intersected(clip));
 		const auto restrictionHidden = fieldOrDisabledShown()
 			|| isRecording();

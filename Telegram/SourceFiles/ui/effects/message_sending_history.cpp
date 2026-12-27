@@ -38,9 +38,10 @@ bool TooWideForTextSending(
 		HistoryView::ElementChatMode mode,
 		int width,
 		not_null<HistoryItem*> item) {
-	if (Zengram::Look::RuneEffect(Zengram::Look::Rune::Messages)
+	if ((Zengram::Look::RuneEffect(Zengram::Look::Rune::Messages)
+			|| Zengram::Look::RainEffect(Zengram::Look::Rain::Born))
 		&& !item->media()) {
-		return true; // The text appears from runes in its place.
+		return true; // The text appears in its place.
 	}
 	return (mode == HistoryView::ElementChatMode::Default)
 		&& (width > st::columnMaximalWidthLeft)

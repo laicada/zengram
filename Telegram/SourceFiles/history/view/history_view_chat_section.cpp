@@ -4169,6 +4169,23 @@ std::optional<QRect> ChatWidget::zenRingBubble(FullMsgId itemId) const {
 		geometry->size());
 }
 
+QRect ChatWidget::rainArea() const {
+	return (!animatingShow() && !_scroll->isHidden()) ? _scroll->geometry() : QRect();
+}
+
+std::vector<QRect> ChatWidget::rainBubbles() {
+	auto result = _inner ? _inner->visibleBubbles() : std::vector<QRect>();
+	const auto shift = _inner ? _inner->mapTo(this, QPoint()) : QPoint();
+	for (auto &bubble : result) {
+		bubble.translate(shift);
+	}
+	return result;
+}
+
+Ui::InputField *ChatWidget::rainField() const {
+	return _composeControls->fieldForMention();
+}
+
 void ChatWidget::setupSendingLanding() {
 	for (const auto child : _scroll->children()) {
 		if (const auto bar = dynamic_cast<Ui::ElasticScrollBar*>(child)) {
@@ -4194,12 +4211,15 @@ void ChatWidget::setupSendingLanding() {
 		return showsNewItem(item);
 	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
 		_zenRings.start(item);
+		_rain.itemAdded(item);
+		Zengram::RainMessageAppears(item);
 		Zengram::RuneMessageAppears(
 			item,
 			(item->showNotification()
 				&& controller()->widget()->markingAsRead()));
 	}, lifetime());
 	Zengram::RuneChatOpened(_history);
+	_rain.chatOpened();
 	Zengram::SetupRuneFlights(
 		this,
 		[=] {
@@ -5066,6 +5086,7 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 	SectionWidget::PaintBackground(controller(), _theme.get(), this, bg);
 	{
 		auto p = QPainter(this);
+		_rain.paint(p, bg);
 		_zenRings.paint(p, _scroll->geometry().intersected(bg));
 	}
 
