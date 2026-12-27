@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_split_files.h"
 
 #include "styles/style_menu_icons.h"
 
@@ -273,6 +274,13 @@ bool DelaySend(
 	if (randomId && items.ids.empty()) {
 		if (const auto id = history->owner().messageIdByRandomId(randomId)) {
 			items.ids.push_back(id);
+		}
+	}
+	if (items.ids.size() == 1) {
+		// The next parts of a big file are sent long after the first one.
+		const auto item = history->owner().message(items.ids.front());
+		if (item && IsSplitContinuation(item)) {
+			return false;
 		}
 	}
 	const auto scheduled = ScheduledDate(history, items);

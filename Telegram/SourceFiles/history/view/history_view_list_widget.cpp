@@ -103,6 +103,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_adaptive.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_split_files.h"
 
 #include "styles/style_chat.h"
 
@@ -3421,6 +3422,9 @@ auto ListWidget::computeRenderSelection(
 		const auto count = int(group->items.size());
 		for (auto i = 0; i != count; ++i) {
 			if (itemSelection(group->items[i])) {
+				if (Zengram::IsSplitGroup(item->groupId())) {
+					continue; // It is one file, not a list of items.
+				}
 				result.selection = AddGroupItemSelection(result.selection, i);
 			} else {
 				allFullSelected = false;

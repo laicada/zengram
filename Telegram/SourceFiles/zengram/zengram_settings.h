@@ -61,6 +61,7 @@ enum class Option {
 	VoiceNoPauses,    // Play voice messages without pauses.
 	VoiceLiftQuiet,   // Play quiet voice messages louder.
 	LightningRod,     // Keep chats of strangers apart, without a sound.
+	SplitFiles,       // Send files over the limit in parts.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 

@@ -114,7 +114,8 @@ void FileDialogCallback(
 		checkResult,
 		showError,
 		st::sendMediaPreviewSize,
-		premium);
+		premium,
+		true);
 
 	if (!list) {
 		return;
@@ -1089,7 +1090,9 @@ void SendFilesBox::unpackArchive(int index) {
 	auto list = Storage::PrepareMediaList(
 		paths,
 		st::sendMediaPreviewSize,
-		_show->session().premium());
+		_show->session().premium(),
+		nullptr,
+		true);
 	if (list.error != Ui::PreparedList::Error::None
 		|| list.files.empty()) {
 		showToast(tr::lng_send_media_invalid_files(tr::now));
@@ -2674,7 +2677,9 @@ bool SendFilesBox::addFiles(
 				&& addFiles(Storage::PrepareMediaList(
 					files,
 					st::sendMediaPreviewSize,
-					premium));
+					premium,
+					nullptr,
+					true));
 		}
 		auto list = Ui::PreparedList();
 		list.files.push_back(Storage::PrepareFolderArchive(folder));
@@ -2685,7 +2690,9 @@ bool SendFilesBox::addFiles(
 			? Storage::PrepareMediaList(
 				urls,
 				st::sendMediaPreviewSize,
-				premium)
+				premium,
+				nullptr,
+				true)
 			: Ui::PreparedList(
 				Ui::PreparedList::Error::EmptyFile,
 				QString());

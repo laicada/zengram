@@ -199,6 +199,10 @@ struct FilePrepareResult {
 	QString filename;
 	QString filemime;
 	int64 filesize = 0;
+
+	// Zengram: only filesize bytes of the file from this place are sent.
+	int64 sliceOffset = -1;
+
 	UploadFileParts fileparts;
 	QByteArray filemd5;
 	int64 partssize = 0;

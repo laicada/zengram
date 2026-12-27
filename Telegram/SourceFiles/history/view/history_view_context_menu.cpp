@@ -122,6 +122,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_links.h"
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_runes.h"
+#include "zengram/zengram_split_files.h"
 #include "zengram/zengram_voice_part.h"
 
 #include "styles/style_chat.h"
@@ -779,6 +780,21 @@ bool AddRescheduleAction(
 						continue;
 					}
 					groupedIds.push_back(groupId);
+				}
+				if (Zengram::IsSplitPart(item)) {
+					// The server doesn't know that they are together.
+					const auto group = owner->groups().find(item);
+					const auto parts = group
+						? owner->itemsToIds(group->items)
+						: MessageIdsList{ item->fullId() };
+					for (const auto &partId : parts) {
+						const auto part = owner->message(partId);
+						if (part && part->isScheduled()) {
+							Api::RescheduleMessage(part, options);
+						}
+					}
+					options.scheduled += 1;
+					continue;
 				}
 				Api::RescheduleMessage(item, options);
 				// Increase the scheduled date by 1s to keep the order.
@@ -2061,6 +2077,7 @@ void FillContextMenuItems(
 			result,
 			view->data(),
 			list->controller()->uiShow());
+		Zengram::AddSplitFileActions(result, view->data());
 		Zengram::AddRunesActions(
 			result,
 			view->data(),

@@ -128,6 +128,7 @@ struct PreparedFile {
 	bool sendAsVoice = false;
 	bool selected = false;
 	bool sendLargePhotos = false;
+	bool splitInParts = false; // Zengram: over the limit, sent as is.
 	std::shared_ptr<Media::Encode::Job> animationJob;
 	std::shared_ptr<PreparedFileArchive> archive;
 	std::shared_ptr<const QString> temporaryPath;

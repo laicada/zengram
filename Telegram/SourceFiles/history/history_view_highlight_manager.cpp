@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "history/history_item.h"
 #include "ui/chat/chat_style.h"
+#include "zengram/zengram_split_files.h"
 
 namespace HistoryView {
 
@@ -86,6 +87,9 @@ ElementHighlighter::Highlight ElementHighlighter::computeHighlight(
 	if (const auto group = owner->groups().find(item)) {
 		const auto leader = group->items.front();
 		const auto leaderId = leader->fullId();
+		if (Zengram::IsSplitGroup(item->groupId())) {
+			return { leaderId, {} };
+		}
 		const auto i = ranges::find(group->items, item);
 		if (i != end(group->items)) {
 			const auto index = int(i - begin(group->items));

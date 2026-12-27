@@ -45,7 +45,8 @@ enum class MimeDataState {
 	Fn<bool(const Ui::PreparedList&)> checkResult,
 	Fn<void(tr::phrase<>)> errorCallback,
 	int previewWidth,
-	bool premium);
+	bool premium,
+	bool allowSplit = false);
 [[nodiscard]] MimeDataState ComputeMimeDataState(const QMimeData *data);
 [[nodiscard]] bool IsAcceptableStoryDragState(MimeDataState state);
 [[nodiscard]] bool ValidatePhotoEditorMediaDragData(
@@ -83,16 +84,20 @@ void ReadPhotoEditorMediaAsync(
 [[nodiscard]] bool ValidateEditMediaDragData(
 	not_null<const QMimeData*> data,
 	Ui::AlbumType albumType);
+// Zengram: allowSplit is for the places from where files go to a chat, the
+// ones over the limit are then sent in parts, if it is on in settings.
 [[nodiscard]] Ui::PreparedList PrepareMediaList(
 	const QList<QUrl> &files,
 	int previewWidth,
 	bool premium,
-	Fn<void(const Ui::PreparedList &)> errorCallback = nullptr);
+	Fn<void(const Ui::PreparedList &)> errorCallback = nullptr,
+	bool allowSplit = false);
 [[nodiscard]] Ui::PreparedList PrepareMediaList(
 	const QStringList &files,
 	int previewWidth,
 	bool premium,
-	Fn<void(const Ui::PreparedList &)> errorCallback = nullptr);
+	Fn<void(const Ui::PreparedList &)> errorCallback = nullptr,
+	bool allowSplit = false);
 [[nodiscard]] Ui::PreparedList PrepareMediaFromImage(
 	QImage &&image,
 	QByteArray &&content,

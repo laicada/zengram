@@ -52,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_names.h"
 #include "zengram/zengram_strangers.h"
+#include "zengram/zengram_split_files.h"
 
 #include <QtGui/QWindow>
 #include <QtGui/QGuiApplication>
@@ -359,6 +360,7 @@ System::SkipState System::skipNotification(
 	if (!thread
 		|| !thread->currentNotification()
 		|| (messageType && item->skipNotification())
+		|| (messageType && Zengram::IsSplitContinuation(item))
 		|| (type == Data::ItemNotificationType::Reaction
 			&& skipSentNotification(item, _sentReactionNotifications))
 		|| (type == Data::ItemNotificationType::PollVote
@@ -1886,7 +1888,7 @@ void NativeManager::doShowNotification(NotificationFields &&fields) {
 		? tr::lng_notification_preview(tr::now)
 		: (fields.forwardedCount > 1)
 		? tr::lng_forward_messages(tr::now, lt_count, fields.forwardedCount)
-		: item->groupId()
+		: (item->groupId() && !Zengram::IsSplitPart(item))
 		? tr::lng_in_dlg_album(tr::now)
 		: TextWithForwardedChar(
 			TextWithPermanentSpoiler(item->notificationText({

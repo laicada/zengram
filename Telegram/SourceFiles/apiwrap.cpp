@@ -125,6 +125,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_links.h"
 #include "zengram/zengram_runes.h"
+#include "zengram/zengram_split_files.h"
 
 namespace {
 
@@ -4701,6 +4702,12 @@ void ApiWrap::sendFiles(
 		SendMediaType type,
 		std::shared_ptr<SendingAlbum> album,
 		SendAction action) {
+	if (!list.files.empty()) {
+		Zengram::SendSplitFiles(list, action);
+		if (list.files.empty()) {
+			return;
+		}
+	}
 	if (!ranges::any_of(list.files, &Ui::PreparedFile::ttlSeconds)) {
 		// Self-destructing files can't be scheduled.
 		Zengram::ApplyGhostSchedule(
@@ -4842,7 +4849,7 @@ void ApiWrap::sendUploadedDocument(
 			item,
 			std::move(info));
 		const auto groupId = item->groupId();
-		if (groupId) {
+		if (groupId && !Zengram::IsSplitGroup(groupId)) {
 			uploadAlbumMedia(item, groupId, media);
 		} else {
 			sendMedia(item, media, options);
@@ -4853,7 +4860,8 @@ void ApiWrap::sendUploadedDocument(
 void ApiWrap::cancelLocalItem(not_null<HistoryItem*> item) {
 	Expects(item->isSending());
 
-	if (const auto groupId = item->groupId()) {
+	if (const auto groupId = item->groupId()
+		; groupId && !Zengram::IsSplitGroup(groupId)) {
 		sendAlbumWithCancelled(item, groupId);
 	}
 }

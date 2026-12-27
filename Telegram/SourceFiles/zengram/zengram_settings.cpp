@@ -89,6 +89,7 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::VoiceNoPauses, "voice_no_pauses", false },
 	OptionInfo{ Option::VoiceLiftQuiet, "voice_lift_quiet", false },
 	OptionInfo{ Option::LightningRod, "lightning_rod", false },
+	OptionInfo{ Option::SplitFiles, "split_files", false },
 	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 

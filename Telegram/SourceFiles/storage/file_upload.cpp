@@ -66,6 +66,10 @@ constexpr auto kKillSessionTimeout = 15 * crl::time(1000);
 constexpr auto kWaitForNormalizeTimeout = 8 * crl::time(1000);
 
 constexpr auto kMaxSessionsCount = 8;
+
+// Zengram: big files take hours anyway, so they are sent more gently.
+constexpr auto kMaxSliceSessionsCount = 4;
+
 constexpr auto kFastRequestThreshold = 1 * crl::time(1000);
 constexpr auto kSlowRequestThreshold = 8 * crl::time(1000);
 
@@ -361,7 +365,8 @@ void Uploader::upload(
 		}
 		if (!preparing
 			&& !file->filepath.isEmpty()
-			&& !file->temporaryPath) {
+			&& !file->temporaryPath
+			&& (file->sliceOffset < 0)) {
 			document->setLocation(Core::FileLocation(file->filepath));
 		} else if (!preparing
 			&& !file->content.isEmpty()
@@ -391,9 +396,15 @@ void Uploader::upload(
 				file->videoCover->photoThumbs);
 		}
 	}
-	_queue.push_back({ itemId, file });
+	// Zengram: a part of a big file lets everything else go first.
+	const auto place = (file->sliceOffset < 0)
+		? ranges::find_if(_queue, [](const Entry &entry) {
+			return (entry.file->sliceOffset >= 0);
+		})
+		: end(_queue);
+	const auto added = _queue.insert(place, Entry(itemId, file));
 	if (preparing) {
-		_queue.back().preparing = true;
+		added->preparing = true;
 		startTranscode(itemId);
 	} else if (!_nextTimer.isActive()) {
 		maybeSend();
@@ -708,13 +719,25 @@ QByteArray Uploader::readDocPart(not_null<Entry*> entry) {
 		if (!entry->docFile->open(QIODevice::ReadOnly)) {
 			return QByteArray();
 		}
+		const auto offset = entry->file->sliceOffset;
+		if (offset > 0 && !entry->docFile->seek(offset)) {
+			return QByteArray();
+		}
 	}
-	return checked(entry->docFile->read(entry->docPartSize));
+	const auto left = entry->docSize
+		- (int64(entry->docPartsSent) * entry->docPartSize);
+	const auto size = (entry->file->sliceOffset < 0)
+		? int64(entry->docPartSize)
+		: std::min(int64(entry->docPartSize), left);
+	return checked(entry->docFile->read(size));
 }
 
 bool Uploader::canAddDcIndex() const {
 	const auto count = _activeDcIndicesCount;
-	return (count < kMaxSessionsCount)
+	const auto limit = ranges::all_of(_queue, [](const Entry &entry) {
+		return (entry.file->sliceOffset >= 0);
+	}) ? kMaxSliceSessionsCount : kMaxSessionsCount;
+	return (count < limit)
 		&& (count == int(_sentPerDcIndex.size()))
 		&& (count == int(_dcIndicesWithFastRequests.size()));
 }

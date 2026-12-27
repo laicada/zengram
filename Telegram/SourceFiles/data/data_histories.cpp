@@ -1048,7 +1048,14 @@ void Histories::deleteMessages(const MessageIdsList &ids, bool revoke) {
 	}
 
 	for (const auto &[history, ids] : idsByPeer) {
-		history->owner().histories().deleteMessages(history, ids, revoke);
+		// Zengram: a big file may have more parts than one request takes.
+		constexpr auto kPerRequest = 100;
+		for (auto i = 0; i < ids.size(); i += kPerRequest) {
+			history->owner().histories().deleteMessages(
+				history,
+				ids.mid(i, kPerRequest),
+				revoke);
+		}
 	}
 	for (const auto &[peer, ids] : scheduledIdsByPeer) {
 		peer->session().api().request(MTPmessages_DeleteScheduledMessages(

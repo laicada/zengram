@@ -1064,6 +1064,22 @@ void BuildExperimentalCategory(SectionBuilder &builder) {
 		builder,
 		"Long pauses become short, and the next voice message starts right after the previous one. Works from the next voice message you play; the messages themselves don't change.",
 		"Длинные паузы становятся короткими, а следующее голосовое начинается сразу за предыдущим. Действует со следующего запуска голосового, сами сообщения не меняются.");
+
+	AddTitle(
+		builder,
+		"split_files_title",
+		Tr("No size limit", "Без предела"),
+		{ u"file"_q, u"big"_q, u"size"_q, u"limit"_q });
+	AddToggle(
+		builder,
+		"split_files",
+		Option::SplitFiles,
+		Tr("Send files of any size", "Отправлять файлы любого размера"),
+		{ u"file"_q, u"big"_q, u"size"_q, u"limit"_q, u"split"_q });
+	AddDivider(
+		builder,
+		"A file over the Telegram limit is sent in parts, and Zengram shows and saves it as one file. In other apps these are several files, 7-Zip joins them. After tens of gigabytes Telegram may slow uploads down without Premium.",
+		"Файл больше предела Telegram уходит частями, а в Zengram виден и скачивается как один. В других приложениях это несколько файлов, их соберёт 7-Zip. После десятков гигабайт Telegram может замедлить отправку без Premium.");
 }
 
 // --- Sections ---

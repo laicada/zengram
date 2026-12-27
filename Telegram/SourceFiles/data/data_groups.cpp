@@ -14,11 +14,26 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/ui/dialogs_message_view.h"
 #include "history/history.h"
 #include "history/history_item.h"
+#include "zengram/zengram_split_files.h"
 
 namespace Data {
 namespace {
 
 constexpr auto kMaxItemsInGroup = 10;
+
+// Zengram: the parts of a big file. The first one is the one that shows the
+// file, so it must be on the screen, the others are ordered as usual.
+void ArrangeSplit(HistoryItemsList &items) {
+	ranges::sort(items, ranges::less(), [](not_null<HistoryItem*> item) {
+		return item->id;
+	});
+	const auto i = ranges::find_if(items, [](not_null<HistoryItem*> item) {
+		return Zengram::SplitHasView(item);
+	});
+	if (i != end(items)) {
+		std::rotate(begin(items), i, i + 1);
+	}
+}
 
 } // namespace
 
@@ -47,6 +62,18 @@ void Groups::registerMessage(not_null<HistoryItem*> item) {
 	}
 	const auto i = _groups.emplace(item->groupId(), Group()).first;
 	auto &items = i->second.items;
+	if (Zengram::IsSplitGroup(item->groupId())) {
+		if (items.size() < Zengram::kSplitMaxParts) {
+			// There may be hundreds of them, refresh only what changed.
+			const auto was = items.empty() ? nullptr : items.front().get();
+			items.push_back(item);
+			ArrangeSplit(items);
+			if (was) {
+				refreshViews({ not_null(was), items.front() });
+			}
+		}
+		return;
+	}
 	if (items.size() < kMaxItemsInGroup) {
 		items.insert(findPositionForItem(items, item), item);
 		if (items.size() > 1) {
@@ -67,6 +94,11 @@ void Groups::unregisterMessage(not_null<const HistoryItem*> item) {
 		const auto last = end(items);
 		if (removed != last) {
 			items.erase(removed, last);
+			if (!items.empty() && Zengram::IsSplitGroup(groupId)) {
+				ArrangeSplit(items);
+				refreshViews({ items.front() });
+				return;
+			}
 			if (!items.empty()) {
 				refreshViews(items);
 			} else {
@@ -97,6 +129,19 @@ void Groups::refreshMessage(
 
 	if (justRefreshViews) {
 		refreshViews(items);
+		return;
+	}
+
+	if (Zengram::IsSplitGroup(groupId)) {
+		const auto was = items.front();
+		if (!ranges::contains(items, item)) {
+			if (items.size() >= Zengram::kSplitMaxParts) {
+				return;
+			}
+			items.push_back(item);
+		}
+		ArrangeSplit(items);
+		refreshViews({ was, items.front(), item });
 		return;
 	}
 
