@@ -77,6 +77,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_details.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
@@ -775,7 +777,9 @@ QString DateTooltipText(not_null<Element*> view) {
 			dateText += '\n' + tr::lng_signed_author(
 				tr::now,
 				lt_user,
-				msgsigned->author);
+				(msgsigned->viaBusinessBot
+					? msgsigned->author
+					: Zengram::ShownName(msgsigned->author)));
 		}
 	}
 	if (item->isScheduled() && item->isSilent()) {
@@ -1077,7 +1081,10 @@ void ServicePreMessage::init(
 	this->below = below;
 	text = Ui::Text::String(
 		st::serviceTextStyle,
-		string.text,
+		Zengram::WithShownNames(
+			&view->history()->session(),
+			string.text,
+			string.links),
 		kMarkupTextOptions,
 		st::msgMinWidth,
 		Core::TextContext({
@@ -1255,7 +1262,7 @@ void EphemeralBadge::init(not_null<const Element*> view) {
 				lt_user,
 				(receiver->username().isEmpty()
 					? receiver->name()
-					: ('@' + receiver->username())))
+					: ('@' + Zengram::ShownUsername(receiver))))
 			: tr::lng_ephemeral_visible_you(tr::now)),
 		Ui::NameTextOptions());
 	maxWidth = st::msgPadding.left()
@@ -1657,7 +1664,9 @@ bool Element::isHiddenByGroup() const {
 }
 
 bool Element::isHidden() const {
-	return isHiddenByGroup() || Zengram::IsSenderHidden(data());
+	return isHiddenByGroup()
+		|| Zengram::IsSenderHidden(data())
+		|| Zengram::IsServiceNoise(data());
 }
 
 void Element::overrideMedia(std::unique_ptr<Media> media) {
@@ -2291,7 +2300,12 @@ void Element::validateText() {
 		const auto &customLinks = contextDependentText.text.empty()
 			? _textItem->customTextLinks()
 			: contextDependentText.links;
-		setTextWithLinks(markedText, customLinks);
+		setTextWithLinks(
+			Zengram::WithShownNames(
+				&history()->session(),
+				markedText,
+				customLinks),
+			customLinks);
 
 		if (const auto done = item->Get<HistoryServiceTodoCompletions>()) {
 			if (!done->completed.empty() && !done->incompleted.empty()) {
@@ -2312,7 +2326,10 @@ void Element::validateText() {
 			}
 		}
 	} else {
-		setTextWithLinks(_textItem->translatedTextWithLocalEntities());
+		setTextWithLinks(Zengram::WithShownMentions(
+			&history()->session(),
+			_textItem->translatedTextWithLocalEntities(),
+			_textItem->isPost()));
 	}
 	ensureRichPage((_flags & Flag::ServiceMessage)
 		? nullptr

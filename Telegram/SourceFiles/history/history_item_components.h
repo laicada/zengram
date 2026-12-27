@@ -177,7 +177,7 @@ public:
 	QString firstName;
 	QString lastName;
 	uint8 colorIndex = 0;
-	Ui::EmptyUserpic emptyUserpic;
+	[[nodiscard]] const Ui::EmptyUserpic &emptyUserpic() const;
 	mutable Data::CloudImage customUserpic;
 
 	[[nodiscard]] static ClickHandlerPtr ForwardClickHandler();
@@ -199,7 +199,12 @@ public:
 	}
 
 private:
+	void validateShownName() const;
+
+	const bool _external = false;
+	mutable std::optional<Ui::EmptyUserpic> _emptyUserpic;
 	mutable Ui::Text::String _nameText;
+	mutable bool _nameHidden = false; // Zengram: runes instead of it.
 
 };
 
@@ -454,6 +459,15 @@ struct HistoryMessageTranslation
 	bool requested = false;
 	bool failed = false;
 	bool used = false;
+};
+
+// Zengram: a message written in runes, see zengram/zengram_runes.h.
+struct HistoryMessageRunes
+: RuntimeComponent<HistoryMessageRunes, HistoryItem> {
+	TextWithEntities text; // Readable, empty when locked.
+	Ui::Animations::Simple reveal;
+	bool locked = false; // The secret word is not known.
+	bool revealed = false;
 };
 
 struct HistoryMessageReplyMarkup
@@ -718,6 +732,7 @@ struct HistoryMessageRestrictions
 struct HistoryServiceData
 : RuntimeComponent<HistoryServiceData, HistoryItem> {
 	std::vector<ClickHandlerPtr> textLinks;
+	bool membersChange = false; // Zengram: someone else joined or left.
 };
 
 struct HistoryServiceDependentData {

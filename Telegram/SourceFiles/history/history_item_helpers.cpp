@@ -62,6 +62,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_fiat.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_runes.h"
 
 #include "styles/style_layers.h"
 
@@ -140,7 +141,19 @@ int ComputeSendingMessagesCount(
 		).messageLengthCurrent();
 		TextUtilities::PrepareForSending(left, prepareFlags);
 
-		while (TextUtilities::CutPart(sending, left, messageLengthLimit)) {
+		const auto runes = Zengram::RunesOn(history->peer);
+		const auto partLimit = [&] {
+			return runes
+				? Zengram::RunesPartLimit(
+					history->peer,
+					left,
+					messageLengthLimit)
+				: messageLengthLimit;
+		};
+		while (TextUtilities::CutPart(sending, left, partLimit())) {
+			if (sending.text.isEmpty()) {
+				break;
+			}
 			++result;
 		}
 		if (!result) {
@@ -760,8 +773,8 @@ QString NewMessagePostAuthor(const Api::SendAction &action) {
 		: (action.options.sendAs == action.history->peer)
 		? QString()
 		: action.options.sendAs
-		? action.options.sendAs->name()
-		: action.history->session().user()->name();
+		? action.options.sendAs->realName()
+		: action.history->session().user()->realName();
 }
 
 bool ShouldSendSilent(

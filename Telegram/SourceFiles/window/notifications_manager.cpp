@@ -49,6 +49,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_peers.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_look.h"
+#include "zengram/zengram_details.h"
+#include "zengram/zengram_names.h"
 
 #include <QtGui/QWindow>
 #include <QtGui/QGuiApplication>
@@ -394,7 +396,7 @@ System::SkipState System::computeSkipState(
 	}
 	if (messageType
 		&& !item->out()
-		&& Zengram::FindKeyword(item->originalText().text)) {
+		&& Zengram::FindKeyword(item->readableText().text)) {
 		// Zengram: keywords notify even in muted chats.
 		return withSilent(SkipState::DontSkip);
 	}
@@ -1408,9 +1410,9 @@ TextWithEntities Manager::ComposeReactionNotification(
 		}
 		return simple(tr::lng_reaction_document);
 	} else if (const auto contact = media->sharedContact()) {
-		const auto name = langFullName(
+		const auto name = Zengram::ShownName(langFullName(
 			contact->firstName,
-			contact->lastName);
+			contact->lastName));
 		return tr::lng_reaction_contact(
 			tr::now,
 			lt_reaction,
@@ -1506,7 +1508,7 @@ TextWithEntities Manager::addTargetAccountName(
 	return title.append(accountNameSeparator()).append(
 		(session->user()->username().isEmpty()
 			? session->user()->name()
-			: session->user()->username()));
+			: Zengram::ShownUsername(session->user())));
 }
 
 QString Manager::addTargetAccountName(
@@ -1726,6 +1728,17 @@ void Manager::notificationActionActivated(
 		notificationReplied(id, {});
 		return;
 	}
+	if (actionId == Zengram::CopyCodeActionId()) {
+		const auto session = system()->findSession(id.contextId.sessionId);
+		const auto item = session
+			? session->data().message(id.contextId.peerId, id.msgId)
+			: nullptr;
+		const auto code = item ? Zengram::NotificationCode(item) : QString();
+		if (!code.isEmpty()) {
+			QGuiApplication::clipboard()->setText(code);
+		}
+		return;
+	}
 	if (!actionId.startsWith(u"callbackButton:"_q)) {
 		return;
 	}
@@ -1885,6 +1898,15 @@ void NativeManager::doShowNotification(NotificationFields &&fields) {
 		});
 	} : Fn<NotificationSound()>();
 	auto actions = std::vector<NotificationAction>();
+	if (type == Data::ItemNotificationType::Message
+		&& !options.hideMessageText
+		&& fields.forwardedCount < 2
+		&& !Zengram::NotificationCode(item).isEmpty()) {
+		actions.push_back({
+			.id = Zengram::CopyCodeActionId(),
+			.text = Zengram::CopyCodeText(),
+		});
+	}
 	if (AllowNotificationActions(peer) && !options.hideMarkAsRead) {
 		if (const auto markup = item->inlineReplyMarkup()) {
 			using ButtonType = HistoryMessageMarkupButton::Type;

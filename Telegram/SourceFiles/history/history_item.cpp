@@ -89,6 +89,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_history.h"
+#include "zengram/zengram_runes.h"
+#include "zengram/zengram_voice_part.h"
+#include "zengram/zengram_details.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
@@ -3729,6 +3733,9 @@ const HistoryMessageTranslation *HistoryItem::translation() const {
 }
 
 bool HistoryItem::translationShowRequiresCheck(LanguageId to) const {
+	if (Has<HistoryMessageRunes>()) {
+		return false; // Zengram: the translator can't read runes.
+	}
 	// Check if a call to translationShowRequiresRequest(to) is not a no-op.
 	if (!to) {
 		if (const auto translation = Get<HistoryMessageTranslation>()) {
@@ -3748,6 +3755,9 @@ bool HistoryItem::translationShowRequiresCheck(LanguageId to) const {
 
 bool HistoryItem::translationShowRequiresRequest(LanguageId to) {
 	// When changing be sure to reflect in translationShowRequiresCheck(to).
+	if (Has<HistoryMessageRunes>()) {
+		return false;
+	}
 	if (!to) {
 		if (const auto translation = Get<HistoryMessageTranslation>()) {
 			if (!translation->failed && translation->text.empty()) {
@@ -4225,10 +4235,21 @@ const TextWithEntities &HistoryItem::originalText() const {
 	return isService() ? kEmpty : _text;
 }
 
+const TextWithEntities &HistoryItem::readableText() const {
+	if (const auto runes = Get<HistoryMessageRunes>()) {
+		if (!runes->locked) {
+			return runes->text;
+		}
+	}
+	return originalText();
+}
+
 const TextWithEntities &HistoryItem::translatedText() const {
 	if (isService()) {
 		static const auto kEmpty = TextWithEntities();
 		return kEmpty;
+	} else if (Has<HistoryMessageRunes>()) {
+		return readableText();
 	} else if (const auto translation = this->translation()
 		; translation
 		&& translation->used
@@ -4902,9 +4923,32 @@ void HistoryItem::setTextValue(TextWithEntities text, bool force) {
 	const auto had = !_text.empty();
 	_text = std::move(text);
 	RemoveComponents(HistoryMessageTranslation::Bit());
+	refreshRunes();
 	if (had || force) {
 		history()->owner().requestItemTextRefresh(this);
 	}
+}
+
+void HistoryItem::refreshRunes() {
+	if (isService() || !Zengram::RunesFound(_text.text)) {
+		RemoveComponents(HistoryMessageRunes::Bit());
+		return;
+	}
+	AddComponents(HistoryMessageRunes::Bit());
+	const auto runes = Get<HistoryMessageRunes>();
+	if (!Zengram::ReadRunes(this, _text.text, *runes)) {
+		RemoveComponents(HistoryMessageRunes::Bit());
+		return;
+	}
+	detectTextLinks(runes->text);
+}
+
+void HistoryItem::runesKeysChanged() {
+	refreshRunes();
+	history()->owner().requestItemTextRefresh(this);
+	history()->owner().requestItemViewRefresh(this);
+	history()->owner().updateDependentMessages(this);
+	invalidateChatListEntry();
 }
 
 bool HistoryItem::inHighlightProcess() const {
@@ -5044,7 +5088,12 @@ TextWithEntities HistoryItem::notificationText(
 		if (request && !request->notificationText.empty()) {
 			return request->notificationText;
 		} else if (!emptyText()) {
-			return _text;
+			return isService()
+				? Zengram::WithShownNames(
+					&_history->session(),
+					_text,
+					customTextLinks())
+				: readableText();
 		}
 		return TextWithEntities();
 	}();
@@ -5096,11 +5145,15 @@ ItemPreview HistoryItem::toPreview(ToPreviewOptions options) const {
 				// wrap_rtl "adds" a newline in case text starts with quote.
 				// So we remove those by DialogsPreviewText call.
 				.text = st::wrap_rtl(Dialogs::Ui::DialogsPreviewText(
-					options.translated ? translatedText() : _text))
+					options.translated ? translatedText() : readableText()))
 			};
 		}
 		return {};
 	}();
+	result.text = Zengram::WithShownMentions(
+		&_history->session(),
+		std::move(result.text),
+		isPost());
 	if (options.spoilerLoginCode && !out()) {
 		const auto peer = history()->peer;
 		if (peer->isNotificationsUser()) {
@@ -5133,8 +5186,10 @@ ItemPreview HistoryItem::toPreview(ToPreviewOptions options) const {
 			return sender
 				? fromSender(sender)
 				: forwarded->savedFromHiddenSenderInfo
-				? forwarded->savedFromHiddenSenderInfo->name
-				: forwarded->originalHiddenSenderInfo->name;
+				? Zengram::ShownName(
+					forwarded->savedFromHiddenSenderInfo->name)
+				: Zengram::ShownName(
+					forwarded->originalHiddenSenderInfo->name);
 		}
 		return {};
 	};
@@ -5497,10 +5552,10 @@ TextWithEntities HistoryItem::withLocalEntities(
 		if (document) {
 			if (const auto duration = DurationForTimestampLinks(document)) {
 				const auto context = reply->resolvedMessage->fullId();
-				return AddTimestampLinks(
+				return Zengram::JoinVoicePartLinks(AddTimestampLinks(
 					textWithEntities,
 					duration,
-					TimestampLinkBase(document, context));
+					TimestampLinkBase(document, context)), document);
 			}
 		} else if (webpage) {
 			if (const auto duration = DurationForTimestampLinks(webpage)) {
@@ -5855,6 +5910,10 @@ void HistoryItem::createServiceFromMtp(const MTPDmessageService &message) {
 
 	const auto &action = message.vaction();
 	const auto type = action.type();
+	Get<HistoryServiceData>()->membersChange = Zengram::IsMembersChange(
+		_history->session().userId(),
+		_from->id,
+		action);
 	if (type == mtpc_messageActionPinMessage) {
 		UpdateComponents(HistoryServicePinned::Bit());
 	} else if (type == mtpc_messageActionHistoryClear) {
@@ -7076,7 +7135,7 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
 		const auto peer = isSelf ? history()->peer : _from;
 		const auto user = peer->asUser();
 		const auto name = (user && !user->firstName.isEmpty())
-			? user->firstName
+			? user->shortName()
 			: peer->name();
 		result.links.push_back(peer->createOpenLink());
 		result.text = (isSelf
@@ -7145,7 +7204,7 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
 		const auto peer = isSelf ? history()->peer : _from;
 		const auto user = peer->asUser();
 		const auto name = (user && !user->firstName.isEmpty())
-			? user->firstName
+			? user->shortName()
 			: peer->name();
 		auto result = PreparedServiceText{};
 		if (!isSelf) {
@@ -7803,7 +7862,7 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
 		const auto peer = isSelf ? history()->peer : _from;
 		const auto user = peer->asUser();
 		const auto name = (user && !user->firstName.isEmpty())
-			? user->firstName
+			? user->shortName()
 			: peer->name();
 		result.links.push_back(peer->createOpenLink());
 		result.text = (isSelf

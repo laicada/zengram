@@ -6,6 +6,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+#include "zengram/zengram_read_plan.h"
+
 namespace Zengram {
 
 // Local client options. They are kept in tdata/zengram.json, apart from
@@ -32,7 +34,7 @@ enum class Option {
 	SearchFilters,    // Type, date and sender filters in global search.
 	TranslateOwn,     // Translate own text in the message field.
 	LocalTranscribe,  // On-device voice transcription without Premium.
-	StreamerMode,     // Hide previews, notification text and phone numbers.
+	StreamerMode,     // Hide previews, notification text, phones and names.
 	GhostAutoOffline, // Go offline right after sending something.
 	GhostReadOnAction,  // Ghost read: still read a chat when acting in it.
 	GhostSchedule,    // Send through the schedule, so as not to go online.
@@ -47,6 +49,14 @@ enum class Option {
 	ExactCounts,      // 12,483 instead of 12.4K.
 	ClearFileNames,   // Chat and date in names of saved files.
 	ShowRegistration, // Approximate registration date in profiles.
+	Runes,            // A lock by the message field: send in runes.
+	HumanRead,        // Ghost read: mark as read after a random time.
+	HumanReadOnline,  // Appear online for a moment while doing that (on).
+	VoiceParts,       // "Reply to a part" for voice messages.
+	FixLayout,        // Shortcut for text typed in a wrong layout.
+	CopyCode,         // "Copy code" button in notifications.
+	HideServiceNoise, // Hide "joined", "left", "pinned" in groups.
+	PeerTime,         // Local time of a person near the name.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 
@@ -64,6 +74,9 @@ void SetEnabled(Option option, bool enabled);
 void SetGhostActive(bool active);
 [[nodiscard]] rpl::producer<int> GhostCountValue(); // How many of five.
 
+// Random bytes of this computer, for the runes instead of names.
+[[nodiscard]] const QByteArray &NamesSalt();
+
 // Streamer mode: whether to hide something private right now.
 [[nodiscard]] inline bool Streaming() {
 	return Enabled(Option::StreamerMode);
@@ -79,6 +92,14 @@ void SetQuietHours(int from, int to);
 [[nodiscard]] bool QuietNow();
 [[nodiscard]] QString FormatMinutes(int minutes);
 [[nodiscard]] std::optional<int> ParseMinutes(const QString &text);
+
+// Human delay of ghost mode: the usual pace and the time of sleep.
+[[nodiscard]] ReadPace HumanReadPace();
+void SetHumanReadPace(ReadPace pace);
+[[nodiscard]] rpl::producer<ReadPace> HumanReadPaceValue();
+[[nodiscard]] NightSpan HumanReadNight();
+void SetHumanReadNight(NightSpan night);
+[[nodiscard]] rpl::producer<QString> HumanReadNightLabel();
 
 // Two-letter code of the language own text was last translated to.
 [[nodiscard]] QString TranslateTo();

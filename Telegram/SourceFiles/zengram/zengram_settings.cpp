@@ -7,7 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_settings.h"
 
 #include "zengram/zengram_updater.h"
+#include "zengram/zengram_names.h"
 
+#include "base/random.h"
 #include "base/timer.h"
 #include "core/application.h"
 #include "data/data_session.h"
@@ -75,6 +77,14 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::ExactCounts, "exact_counts", false },
 	OptionInfo{ Option::ClearFileNames, "clear_file_names", false },
 	OptionInfo{ Option::ShowRegistration, "show_registration", false },
+	OptionInfo{ Option::Runes, "runes", false },
+	OptionInfo{ Option::HumanRead, "human_read", false },
+	OptionInfo{ Option::HumanReadOnline, "human_read_online", true },
+	OptionInfo{ Option::VoiceParts, "voice_parts", false },
+	OptionInfo{ Option::FixLayout, "fix_layout", false },
+	OptionInfo{ Option::CopyCode, "copy_code", false },
+	OptionInfo{ Option::HideServiceNoise, "hide_service_noise", false },
+	OptionInfo{ Option::PeerTime, "peer_time", false },
 	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 
@@ -89,6 +99,8 @@ constexpr auto kGhostOptions = std::array{
 constexpr auto kDefaultQuietFrom = 23 * 60;
 constexpr auto kDefaultQuietTo = 8 * 60;
 
+constexpr auto kNamesSaltSize = 16;
+
 constexpr auto kUsageTick = crl::time(60 * 1000);
 
 struct State {
@@ -96,9 +108,13 @@ struct State {
 	base::flat_map<Option, std::unique_ptr<rpl::variable<bool>>> values;
 	rpl::variable<int> quietFrom = kDefaultQuietFrom;
 	rpl::variable<int> quietTo = kDefaultQuietTo;
+	rpl::variable<int> nightFrom = kDefaultQuietFrom;
+	rpl::variable<int> nightTill = kDefaultQuietTo;
+	rpl::variable<ReadPace> humanReadPace = ReadPace::Normal;
 	rpl::variable<QString> keywords;
 	QStringList keywordsList;
 	QString translateTo;
+	QByteArray namesSalt;
 };
 
 void ParseKeywords(State &state) {
@@ -143,9 +159,18 @@ void Load(State &state) {
 	};
 	state.quietFrom = minutes("quiet_from", kDefaultQuietFrom);
 	state.quietTo = minutes("quiet_to", kDefaultQuietTo);
+	state.nightFrom = minutes("human_read_night_from", kDefaultQuietFrom);
+	state.nightTill = minutes("human_read_night_to", kDefaultQuietTo);
+	const auto pace = ReadPaceFromKey(
+		object.value(u"human_read_pace"_q).toString());
+	if (pace && *pace != ReadPace::AtOnce && *pace != ReadPace::Never) {
+		state.humanReadPace = *pace;
+	}
 	state.keywords = object.value(u"keywords"_q).toString();
 	ParseKeywords(state);
 	state.translateTo = object.value(u"translate_to"_q).toString();
+	state.namesSalt = QByteArray::fromBase64(
+		object.value(u"names_salt"_q).toString().toLatin1());
 }
 
 [[nodiscard]] State &Loaded() {
@@ -172,14 +197,37 @@ void Save() {
 	}
 	object.insert(u"quiet_from"_q, Loaded().quietFrom.current());
 	object.insert(u"quiet_to"_q, Loaded().quietTo.current());
+	object.insert(
+		u"human_read_night_from"_q,
+		Loaded().nightFrom.current());
+	object.insert(u"human_read_night_to"_q, Loaded().nightTill.current());
+	object.insert(
+		u"human_read_pace"_q,
+		ReadPaceKey(Loaded().humanReadPace.current()));
 	object.insert(u"keywords"_q, Loaded().keywords.current());
 	object.insert(u"translate_to"_q, Loaded().translateTo);
+	if (!Loaded().namesSalt.isEmpty()) {
+		object.insert(
+			u"names_salt"_q,
+			QString::fromLatin1(Loaded().namesSalt.toBase64()));
+	}
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QSaveFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly)) {
 		file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
 		file.commit();
 	}
+}
+
+[[nodiscard]] rpl::producer<QString> SpanLabel(
+		rpl::producer<int> from,
+		rpl::producer<int> to) {
+	return rpl::combine(
+		std::move(from),
+		std::move(to)
+	) | rpl::map([](int from, int to) {
+		return FormatMinutes(from) + QString::fromUtf8(" – ") + FormatMinutes(to);
+	});
 }
 
 struct Usage {
@@ -337,10 +385,11 @@ void StartApp() {
 		});
 #endif // Q_OS_WIN
 
-	// Streamer mode changes what the chat list paints: repaint everything.
+	// Streamer mode changes names and what the chat list paints.
 	EnabledValue(
 		Option::StreamerMode
 	) | rpl::skip(1) | rpl::on_next([] {
+		RefreshShownNames();
 		Core::App().enumerateWindows([](not_null<Window::Controller*> w) {
 			const auto widget = w->widget();
 			widget->update();
@@ -353,7 +402,8 @@ void StartApp() {
 	// These change what is laid out in messages: create their views again.
 	rpl::merge(
 		EnabledValue(Option::ShowSeconds) | rpl::skip(1),
-		EnabledValue(Option::ExactCounts) | rpl::skip(1)
+		EnabledValue(Option::ExactCounts) | rpl::skip(1),
+		EnabledValue(Option::HideServiceNoise) | rpl::skip(1)
 	) | rpl::on_next([] {
 		for (const auto &[index, account] : Core::App().domain().accounts()) {
 			if (const auto session = account->maybeSession()) {
@@ -389,6 +439,16 @@ void SetEnabled(Option option, bool enabled) {
 
 rpl::producer<bool> EnabledValue(Option option) {
 	return Value(option).value();
+}
+
+const QByteArray &NamesSalt() {
+	auto &state = Loaded();
+	if (state.namesSalt.size() != kNamesSaltSize) {
+		state.namesSalt = QByteArray(kNamesSaltSize, Qt::Uninitialized);
+		base::RandomFill(state.namesSalt.data(), kNamesSaltSize);
+		Save();
+	}
+	return state.namesSalt;
 }
 
 bool GhostActive() {
@@ -440,6 +500,36 @@ void SetQuietHours(int from, int to) {
 	Save();
 }
 
+ReadPace HumanReadPace() {
+	return Loaded().humanReadPace.current();
+}
+
+void SetHumanReadPace(ReadPace pace) {
+	Loaded().humanReadPace = pace;
+	Save();
+}
+
+rpl::producer<ReadPace> HumanReadPaceValue() {
+	return Loaded().humanReadPace.value();
+}
+
+NightSpan HumanReadNight() {
+	const auto &state = Loaded();
+	return { state.nightFrom.current(), state.nightTill.current() };
+}
+
+void SetHumanReadNight(NightSpan night) {
+	auto &state = Loaded();
+	state.nightFrom = night.from;
+	state.nightTill = night.till;
+	Save();
+}
+
+rpl::producer<QString> HumanReadNightLabel() {
+	auto &state = Loaded();
+	return SpanLabel(state.nightFrom.value(), state.nightTill.value());
+}
+
 QString TranslateTo() {
 	return Loaded().translateTo;
 }
@@ -480,12 +570,7 @@ std::optional<KeywordMatch> FindKeyword(const QString &text) {
 
 rpl::producer<QString> QuietHoursLabel() {
 	auto &state = Loaded();
-	return rpl::combine(
-		state.quietFrom.value(),
-		state.quietTo.value()
-	) | rpl::map([](int from, int to) {
-		return FormatMinutes(from) + QString::fromUtf8(" – ") + FormatMinutes(to);
-	});
+	return SpanLabel(state.quietFrom.value(), state.quietTo.value());
 }
 
 bool QuietNow() {

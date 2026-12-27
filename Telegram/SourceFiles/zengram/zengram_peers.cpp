@@ -37,6 +37,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_temporary_join.h"
+#include "zengram/zengram_read_delay.h"
+#include "zengram/zengram_peer_time.h"
+#include "zengram/zengram_names.h"
 
 #include <QtWidgets/QApplication>
 
@@ -129,11 +132,11 @@ void RememberNameChange(
 	if (!user
 		|| user->isSelf()
 		|| !user->isLoaded() // A short version without the username.
-		|| peer->name().isEmpty()) {
+		|| peer->realName().isEmpty()) {
 		return;
 	}
 	const auto was = NameWithUsername(
-		peer->name(),
+		peer->realName(),
 		user->editableUsername());
 	const auto now = NameWithUsername(newName, newUsername);
 	if (was == now) {
@@ -197,6 +200,7 @@ void StartSession(not_null<Main::Session*> session) {
 	StartApp();
 	StartHiddenChats(session);
 	StartTemporaryJoins(session);
+	StartReadDelay(session);
 
 	EnabledValue(
 		Option::LocalPins
@@ -255,6 +259,7 @@ void FillPeerMenu(
 		not_null<Window::SessionController*> controller,
 		const Ui::Menu::MenuCallback &addAction) {
 	AddToBeginningAction(peer, controller, addAction);
+	AddReadPaceAction(peer, controller, addAction);
 	if (!peer->isSelf()) {
 		const auto session = &peer->session();
 		const auto id = peer->id;
@@ -329,8 +334,9 @@ void FillPeerMenu(
 			[=] { SetSenderHidden(session, id, false); },
 			&st::menuIconShowAll);
 	}
+	AddPeerTimeAction(user, controller, addAction);
 	const auto names = Text(session, kNameHistory, QString::number(id.value));
-	if (!names.isEmpty()) {
+	if (!names.isEmpty() && !NameHidden(user)) {
 		addAction(
 			Tr("Name history", "История имён"),
 			[=] { controller->show(Box(NameHistoryBox, names)); },

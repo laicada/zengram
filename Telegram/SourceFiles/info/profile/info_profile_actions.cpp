@@ -109,6 +109,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_peer_time.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_channel_earn.h" // st::channelEarnCurrencyCommonMargins
@@ -170,7 +172,7 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 	return rpl::combine(
 		UsernamesValue(peer),
 		std::move(fallback)
-	) | rpl::map([](std::vector<TextWithEntities> usernames, QString text) {
+	) | rpl::map([=](std::vector<TextWithEntities> usernames, QString text) {
 		if (usernames.size() < 2) {
 			return TextWithEntities{ .text = text };
 		} else {
@@ -183,7 +185,9 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 			for (auto &username : std::move(subrange)) {
 				const auto isLast = (usernames.back() == username);
 				result.append(tr::link(
-					'@' + base::take(username.text),
+					'@' + Zengram::ShownUsername(
+						peer,
+						base::take(username.text)),
 					username.entities.front().data()));
 				if (!isLast) {
 					result.append(u", "_q);
@@ -243,9 +247,16 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 [[nodiscard]] rpl::producer<TextWithEntities> AboutWithAdvancedValue(
 		not_null<PeerData*> peer) {
 
-	return AboutValue(
-		peer
-	) | rpl::map([=](TextWithEntities &&value) {
+	return rpl::combine(
+		AboutValue(peer),
+		Zengram::PeerTimeValue(peer)
+	) | rpl::map([=](TextWithEntities value, const QString &localTime) {
+		if (!localTime.isEmpty()) {
+			if (!value.empty()) {
+				value.append("\n\n");
+			}
+			value.append(Ui::Text::Italic(localTime));
+		}
 		if (ShowPeerIds()) {
 			using namespace Ui::Text;
 			if (!value.empty()) {
@@ -1746,7 +1757,9 @@ BlockPart DetailsFiller::makeInfo() {
 			UsernameValue(user, true) | rpl::map([=](TextWithEntities u) {
 				return u.text.isEmpty()
 					? TextWithEntities()
-					: tr::link(u, UsernameUrl(user, u.text.mid(1)));
+					: tr::link(
+						Zengram::ShownMention(user, u.text),
+						UsernameUrl(user, u.text.mid(1)));
 			}),
 			QString(),
 			st::infoProfileLabeledUsernamePadding);
