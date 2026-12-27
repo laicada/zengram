@@ -5,6 +5,7 @@ the official desktop application for the Telegram messaging service.
 For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
+// Shows the build date, so it has to be compiled every time: ccache:disable
 #include "window/window_main_menu_helpers.h"
 
 #include "apiwrap.h"

@@ -7,7 +7,11 @@ name: Windows installer
 # the first time. Job "libraries" builds them stage by stage and caches what is
 # done even when it runs out of time; then it starts the workflow again by
 # itself, and the next run continues where the last one stopped. Once every
-# library is cached, job "build" compiles Zengram and the installer.
+# library is cached, job "build" compiles Zengram and the installer; job
+# "check" sees that the libraries are ready and skips "libraries" altogether.
+#
+# Compiled files of Zengram itself are kept by ccache between runs, so a build
+# only compiles what has changed. See docs/zengram-build.md.
 
 on:
   push:
@@ -37,8 +41,80 @@ env:
   MAX_CHAIN: 6
 
 jobs:
+  # Takes about a minute and saves the quarter of an hour that "libraries"
+  # needs to unpack everything only to find that there is nothing to do.
+  check:
+    name: Check
+    runs-on: windows-latest
+    timeout-minutes: 15
+    outputs:
+      ready: ${{ steps.ready.outputs.cache-matched-key != '' && steps.tp.outputs.cache-matched-key != '' && steps.libs.outputs.cache-matched-key != '' }}
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - &dirs
+        name: Prepare directories.
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+          echo REPO_NAME=tdesktop>>%GITHUB_ENV%
+
+      - name: Clone what the cache key is made of.
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            Telegram/build/prepare
+            docs
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+
+      - &setup
+        name: First set up.
+        shell: bash
+        run: |
+          DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
+          SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "release" >> CACHE_KEY.txt
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }' | cut -c1-16)" >> $GITHUB_ENV
+          git config --global user.email "ci@zengram.invalid"
+          git config --global user.name "Zengram CI"
+
+      # The mark is saved once a run has gone through all the libraries.
+      - name: Look for the mark that the libraries are complete.
+        id: ready
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TBUILD }}\libraries-ready.txt
+          key: win64-ready-${{ env.CACHE_KEY }}
+          lookup-only: true
+
+      - name: Look for ThirdParty cache.
+        id: tp
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: win64-third-party-${{ env.CACHE_KEY }}-none
+          restore-keys: win64-third-party-${{ env.CACHE_KEY }}-
+          lookup-only: true
+
+      - name: Look for Libraries cache.
+        id: libs
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: win64-libs-${{ env.CACHE_KEY }}-none
+          restore-keys: win64-libs-${{ env.CACHE_KEY }}-
+          lookup-only: true
+
   libraries:
     name: Libraries
+    needs: check
+    if: needs.check.outputs.ready != 'true'
     runs-on: windows-latest
     timeout-minutes: 355
     outputs:
@@ -57,15 +133,7 @@ jobs:
           Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
           exit 0
 
-      - &dirs
-        name: Prepare directories.
-        run: |
-          mkdir %userprofile%\TBuild\Libraries
-          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
-          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
-          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
-          echo REPO_NAME=tdesktop>>%GITHUB_ENV%
-
+      - *dirs
       - &clone
         name: Clone.
         uses: actions/checkout@v7
@@ -73,20 +141,7 @@ jobs:
           submodules: recursive
           path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
 
-      - &setup
-        name: First set up.
-        shell: bash
-        run: |
-          DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
-          SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
-          echo "SDK=$SDK" >> $GITHUB_ENV
-          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
-          echo "$SDK" >> CACHE_KEY.txt
-          echo "release" >> CACHE_KEY.txt
-          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }' | cut -c1-16)" >> $GITHUB_ENV
-          git config --global user.email "ci@zengram.invalid"
-          git config --global user.name "Zengram CI"
-
+      - *setup
       - &msvc
         uses: Eden-CI/msvc-dev-cmd@master
         name: Native Tools Command Prompt.
@@ -124,8 +179,10 @@ jobs:
         shell: bash
         run: |
           # A jom stage whose archive failed to unpack is marked done anyway.
+          # One of the two places is always empty, so look at what is found
+          # and not at the exit code of ls.
           tp="$TBUILD/ThirdParty"
-          if [ -f "$tp/cache_keys/jom" ] && ! ls "$tp"/jom/jom.exe "$tp"/jom/*/jom.exe >/dev/null 2>&1; then
+          if [ -f "$tp/cache_keys/jom" ] && [ -z "$(ls "$tp"/jom/jom.exe "$tp"/jom/*/jom.exe 2>/dev/null)" ]; then
             echo "Re-fetching jom: jom.exe is missing."
             rm -f "$tp/cache_keys/jom"
             rm -rf "$tp/jom"
@@ -201,6 +258,19 @@ jobs:
           path: ${{ env.LibrariesPath }}
           key: win64-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Mark the libraries as complete.
+        if: steps.libs.outcome == 'success'
+        shell: bash
+        run: echo "$CACHE_KEY" > "$TBUILD/libraries-ready.txt"
+
+      - name: Save the mark.
+        if: steps.libs.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TBUILD }}\libraries-ready.txt
+          key: win64-ready-${{ env.CACHE_KEY }}
+
       - name: Result.
         id: result
         if: always()
@@ -226,8 +296,8 @@ jobs:
 
   build:
     name: Zengram
-    needs: libraries
-    if: needs.libraries.outputs.ready == 'true'
+    needs: [check, libraries]
+    if: ${{ !cancelled() && (needs.check.outputs.ready == 'true' || needs.libraries.outputs.ready == 'true') }}
     runs-on: windows-latest
     timeout-minutes: 355
     defaults:
@@ -259,22 +329,41 @@ jobs:
           Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
           exit 0
 
-      # Compiling Zengram takes longer than one run may last. The build tree is
-      # cached when a run stops, and the next run continues with it: sources
-      # get an old timestamp, so Ninja only rebuilds what is not compiled yet.
-      - name: Restore build cache.
+      # ccache keeps the result of every compiled file under a hash of
+      # everything that went into it, so unchanged files are not compiled
+      # again. A run that is stopped halfway keeps its results too.
+      - name: Set up ccache.
+        shell: pwsh
+        env:
+          VERSION: "4.14.4"
+          SHA256: e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
+        run: |
+          $name = "ccache-$env:VERSION-windows-x86_64"
+          $zip = "$env:RUNNER_TEMP\$name.zip"
+          Invoke-WebRequest -Uri "https://github.com/ccache/ccache/releases/download/v$env:VERSION/$name.zip" -OutFile $zip -MaximumRetryCount 5 -RetryIntervalSec 10
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:SHA256) { throw "ccache archive has a wrong checksum" }
+          Expand-Archive $zip "$env:RUNNER_TEMP\ccache-bin"
+          $exe = "$env:RUNNER_TEMP\ccache-bin\$name\ccache.exe" -replace '\\', '/'
+          @(
+            "CCACHE_EXE=$exe"
+            "CCACHE_DIR=$env:TBUILD\ccache"
+            "CCACHE_MAXSIZE=4G"
+            # Needed for precompiled headers. The file that shows the build
+            # date opts out by itself with a "ccache:disable" comment.
+            "CCACHE_SLOPPINESS=pch_defines,time_macros"
+            # Take the list of headers from the compiler instead of running
+            # the preprocessor separately for every file.
+            "CCACHE_DEPEND=1"
+            # The version is exact, and hashing cl.exe misses its DLLs.
+            "CCACHE_COMPILERCHECK=string:$env:VCToolsVersion"
+          ) | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Restore ccache.
         uses: actions/cache/restore@v6
         with:
-          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}\out
-          key: win64-out-${{ env.CACHE_KEY }}-none
-          restore-keys: win64-out-${{ env.CACHE_KEY }}-
-
-      - name: Age sources.
-        shell: bash
-        run: |
-          cd "$TBUILD/$REPO_NAME"
-          git ls-files -z | xargs -0 touch -c -t 200001010000
-          git submodule foreach --quiet --recursive 'git ls-files -z | xargs -0 touch -c -t 200001010000'
+          path: ${{ env.TBUILD }}\ccache
+          key: win64-ccache-${{ env.CACHE_KEY }}-none
+          restore-keys: win64-ccache-${{ env.CACHE_KEY }}-
 
       - name: Configure.
         env:
@@ -289,6 +378,8 @@ jobs:
             -D TDESKTOP_API_ID=%API_ID% ^
             -D TDESKTOP_API_HASH=%API_HASH% ^
             -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_C_COMPILER_LAUNCHER=%CCACHE_EXE% ^
+            -D CMAKE_CXX_COMPILER_LAUNCHER=%CCACHE_EXE% ^
             -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
@@ -300,31 +391,56 @@ jobs:
         shell: pwsh
         run: |
           cd "$env:TBUILD\$env:REPO_NAME"
+          & $env:CCACHE_EXE --zero-stats
+          "BUILD_STARTED=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           & cmd /c "cmake --build out --config Release --parallel --target Telegram 2>&1" | Tee-Object -FilePath "$env:RUNNER_TEMP\build.log"
           exit $LASTEXITCODE
 
-      - name: Save build cache.
-        if: always() && steps.build.outcome == 'failure'
+      - name: Report ccache.
+        id: ccache
+        if: always() && env.BUILD_STARTED != ''
+        continue-on-error: true
+        shell: bash
+        env:
+          BUILT: ${{ steps.build.outcome == 'success' }}
+        run: |
+          # A finished build has touched everything it needs, so the rest is
+          # left over from older sources.
+          if [ "$BUILT" = "true" ]; then
+            "$CCACHE_EXE" --evict-older-than "$(( $(date +%s) - BUILD_STARTED + 60 ))s"
+          fi
+          "$CCACHE_EXE" --show-stats --verbose | tr -d '\r' | tee "$RUNNER_TEMP/ccache.txt"
+          MISSES=$("$CCACHE_EXE" --print-stats | tr -d '\r' | awk '$1 == "cache_miss" { print $2 }')
+          # Uploading takes minutes and pushes older caches out of the 10 GB
+          # limit, so a branch with a small change goes on using main's cache.
+          LIMIT=150
+          if [ "$GITHUB_REF_NAME" = "main" ]; then LIMIT=0; fi
+          if [ "${MISSES:-0}" -gt "$LIMIT" ]; then echo "save=true" >> "$GITHUB_OUTPUT"; fi
+          MSG=$(sed -e 's/%/%25/g' "$RUNNER_TEMP/ccache.txt" | awk 'BEGIN{ORS="%0A"} {print}')
+          echo "::notice title=ccache::$MSG"
+          df -h /c | tail -n 1
+
+      - name: Save ccache.
+        if: always() && steps.ccache.outputs.save == 'true'
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
-          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}\out
-          key: win64-out-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.TBUILD }}\ccache
+          key: win64-ccache-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Drop old build caches.
-        if: always()
+      - name: Drop old ccaches.
+        if: always() && steps.ccache.outputs.save == 'true'
+        continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          KEEP: win64-out-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
-          DONE: ${{ steps.build.outcome == 'success' }}
+          KEEP: win64-ccache-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          # Keep only the newest build tree (none once Zengram is built), so
-          # it does not push the library cache out of the 10 GB limit.
-          gh cache list --repo "$GITHUB_REPOSITORY" --key win64-out- --limit 100 --json key --jq '.[].key' |
-          while read -r key; do
-            if [ "$DONE" = "true" ] || [ "$key" != "$KEEP" ]; then
-              gh cache delete "$key" --repo "$GITHUB_REPOSITORY" || true
-            fi
+          # Keep one per branch, and only if the new one was really saved.
+          KEYS=$(gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key win64-ccache- --limit 100 --json key --jq '.[].key' | tr -d '\r')
+          grep -qxF "$KEEP" <<< "$KEYS" || exit 0
+          for key in $KEYS; do
+            [ "$key" = "$KEEP" ] || gh cache delete "$key" --repo "$GITHUB_REPOSITORY" || true
           done
 
       - name: Continue or report.
@@ -342,7 +458,7 @@ jobs:
             { echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           elif [ "$CHAIN" -lt "$MAX_CHAIN" ]; then
             NEXT=$((CHAIN + 1))
-            echo "Zengram is not compiled yet, the build tree is cached. Starting run $NEXT of at most $MAX_CHAIN."
+            echo "Zengram is not compiled yet, what is done is in ccache. Starting run $NEXT of at most $MAX_CHAIN."
             gh workflow run windows.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f chain=$NEXT
           else
             echo "::error::Build did not finish within $MAX_CHAIN runs."
