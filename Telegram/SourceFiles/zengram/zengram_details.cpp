@@ -300,18 +300,29 @@ void AddToBeginningAction(
 	}, &st::menuIconShowInChat);
 }
 
+QString RegistrationDateText(not_null<UserData*> user) {
+	if (const auto year = user->registrationYear()) {
+		// Telegram itself tells it for those who write to you first.
+		return langMonthOfYearFull(user->registrationMonth(), year);
+	}
+	return QString::fromUtf8("≈ ")
+		+ EstimateRegistration(int64(peerToUser(user->id).bare));
+}
+
+std::optional<int> AccountMonths(not_null<UserData*> user) {
+	const auto year = user->registrationYear();
+	return year
+		? std::max(
+			CurrentMonth() - (year * 12 + user->registrationMonth() - 1),
+			0)
+		: std::optional<int>();
+}
+
 QString RegistrationText(not_null<UserData*> user) {
 	if (!Enabled(Option::ShowRegistration) || user->isServiceUser()) {
 		return QString();
 	}
-	const auto title = Tr("registered: ", "регистрация: ");
-	if (const auto year = user->registrationYear()) {
-		// Telegram itself tells it for those who write to you first.
-		return title + langMonthOfYearFull(user->registrationMonth(), year);
-	}
-	return title
-		+ QString::fromUtf8("≈ ")
-		+ EstimateRegistration(int64(peerToUser(user->id).bare));
+	return Tr("registered: ", "регистрация: ") + RegistrationDateText(user);
 }
 
 bool IsMembersChange(

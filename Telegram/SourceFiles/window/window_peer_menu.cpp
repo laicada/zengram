@@ -132,6 +132,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_hidden_chats.h"
+#include "zengram/zengram_strangers.h"
 #include "zengram/zengram_temporary_join.h"
 #include "zengram/zengram_peers.h"
 #include "zengram/zengram_read_delay.h"
@@ -2021,6 +2022,7 @@ void Filler::fillSearchResultMenuActions() {
 	if (Zengram::IsHiddenChat(history->peer)) {
 		Zengram::AddHideChatAction(history, _controller, _addAction);
 	}
+	Zengram::AddLetInAction(history, _addAction);
 	addToggleMuteSubmenu(false);
 	addToggleFolder();
 }
@@ -2029,9 +2031,11 @@ void Filler::fillHistoryActions() {
 	addToggleMuteSubmenu(true);
 	addCreateTopic();
 	addInfo();
-	if (const auto history = _request.key.history()
-		; history && Zengram::IsHiddenChat(history->peer)) {
-		Zengram::AddHideChatAction(history, _controller, _addAction);
+	if (const auto history = _request.key.history()) {
+		if (Zengram::IsHiddenChat(history->peer)) {
+			Zengram::AddHideChatAction(history, _controller, _addAction);
+		}
+		Zengram::AddLetInAction(history, _addAction);
 	}
 	if (_peer) {
 		Zengram::FillPeerMenu(_peer, _controller, _addAction);

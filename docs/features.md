@@ -42,6 +42,11 @@ on. Time spent in Zengram today is at the bottom of that section.
 - **Send images without compression** by default.
 - **Hide chats:** "Hide from list" in a chat's menu; a personal chat comes back
   with a new message, a group with a mention or a reply to you.
+- **Lightning rod:** new chats from people you don't know wait in a separate
+  quiet place, without notifications and unread counters. For each person it
+  shows when the account was created, common groups and signs of spam, with
+  "Let in" and "Block". Contacts, bots, service chats with login codes and
+  everyone you have written to always stay in the list. Off by default.
 - **Cleanup:** Settings → Zengram → Chats and folders. Shows chats with no
   messages for a chosen time, channels you haven't read for a chosen time and
   downloaded files by chat; removes the chosen ones at once. Pinned chats and

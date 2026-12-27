@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_account.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_strangers.h"
 #include "zengram/zengram_names.h"
 
 #include "styles/style_menu_icons.h"
@@ -364,7 +365,13 @@ std::vector<not_null<History*>> FindHiddenChats(
 		not_null<Main::Session*> session,
 		const QStringList &words) {
 	auto result = std::vector<not_null<History*>>();
-	for (const auto id : PeersInList(session, kHiddenChats)) {
+	auto list = PeersInList(session, kHiddenChats);
+	for (const auto id : AllStrangers(session)) {
+		if (!ranges::contains(list, id)) {
+			list.push_back(id);
+		}
+	}
+	for (const auto id : list) {
 		const auto history = session->data().historyLoaded(id);
 		if (!history) {
 			continue;

@@ -78,6 +78,11 @@ void AddToBeginningAction(
 [[nodiscard]] QString CopyCodeActionId();
 [[nodiscard]] QString CopyCodeText();
 
+// "March 2024" if Telegram told it, otherwise an estimate: "≈ 2023–2024".
+[[nodiscard]] QString RegistrationDateText(not_null<UserData*> user);
+// Only if Telegram told it.
+[[nodiscard]] std::optional<int> AccountMonths(not_null<UserData*> user);
+
 // Empty when the option is off.
 [[nodiscard]] QString RegistrationText(not_null<UserData*> user);
 

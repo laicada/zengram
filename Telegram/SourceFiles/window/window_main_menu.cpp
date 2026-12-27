@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "zengram/zengram_garland.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_strangers.h"
+#include "zengram/zengram_strangers_box.h"
 #include "zengram/zengram_updater.h"
 #include "zengram/zengram_version.h"
 
@@ -894,6 +896,28 @@ void MainMenu::setupMenu() {
 	}) | rpl::on_next([=](bool enabled) {
 		Zengram::SetEnabled(ZengramOption::StreamerMode, enabled);
 	}, streamer->lifetime());
+
+	// Zengram: the chats of strangers, while they are kept apart.
+	const auto strangers = _menu->add(
+		object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
+			_menu,
+			CreateButtonWithIcon(
+				_menu,
+				Zengram::StrangersCountValue(
+					&_controller->session()
+				) | rpl::map([](int count) {
+					const auto text = Zengram::Tr(
+						"Lightning rod",
+						"Громоотвод");
+					return count ? (text + u"  %1"_q.arg(count)) : text;
+				}),
+				st::mainMenuButton,
+				{ &st::menuIconAntispam })));
+	strangers->toggleOn(Zengram::EnabledValue(ZengramOption::LightningRod));
+	strangers->finishAnimating();
+	strangers->entity()->setClickedCallback([=] {
+		Zengram::ShowStrangersBox(controller);
+	});
 
 	Core::App().settings().systemDarkModeValue(
 	) | rpl::on_next([=](std::optional<bool> darkMode) {

@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_inner_widget.h"
 
 #include "zengram/zengram_hidden_chats.h"
+#include "zengram/zengram_strangers.h"
 #include "zengram/zengram_search.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_names.h"
@@ -5503,7 +5504,7 @@ void InnerWidget::peerSearchReceived(Api::PeerSearchResult result) {
 		if (const auto history = peer->owner().historyLoaded(peer)) {
 			// Skip existing chats.
 			return history->inChatList()
-				|| (Zengram::IsHiddenChat(peer)
+				|| (Zengram::IsOffTheList(peer)
 					&& ranges::contains(
 						_filterResults,
 						Key(history),
