@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_ton_connect.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_split_files.h"
 #include "zengram/zengram_history.h"
 #include "zengram/zengram_rune_theme.h"
 #include "zengram/zengram_runes.h"
@@ -662,7 +663,9 @@ HistoryItem::HistoryItem(
 			};
 			setText(_media ? textWithEntities : EnsureNonEmpty(textWithEntities));
 		}
-		if (const auto groupedId = data.vgrouped_id()) {
+		if (const auto split = Zengram::SplitGroupFor(this)) {
+			setGroupId(split);
+		} else if (const auto groupedId = data.vgrouped_id()) {
 			setGroupId(
 				MessageGroupId::FromRaw(
 					history->peer->id,
@@ -886,7 +889,9 @@ HistoryItem::HistoryItem(
 	}
 	setText(forwardText);
 
-	if (fields.groupedId) {
+	if (const auto split = Zengram::SplitGroupFor(this)) {
+		setGroupId(split);
+	} else if (fields.groupedId) {
 		setGroupId(MessageGroupId::FromRaw(
 			history->peer->id,
 			fields.groupedId,
@@ -903,7 +908,9 @@ HistoryItem::HistoryItem(
 	createComponentsHelper(std::move(fields));
 	setMedia(media);
 	setText(textWithEntities);
-	if (fields.groupedId) {
+	if (const auto split = Zengram::SplitGroupFor(this)) {
+		setGroupId(split);
+	} else if (fields.groupedId) {
 		setGroupId(MessageGroupId::FromRaw(
 			history->peer->id,
 			fields.groupedId,

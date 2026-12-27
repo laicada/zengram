@@ -76,6 +76,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_look.h"
+#include "zengram/zengram_split_files.h"
+#include "zengram/zengram_split_view.h"
 #include "zengram/zengram_peers.h"
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_names.h"
@@ -1757,10 +1759,16 @@ void Element::refreshMedia(Element *replacing) {
 	}
 	if (const auto media = item->media()) {
 		if (media->canBeGrouped()) {
+			Zengram::SplitViewCreated(this);
 			if (const auto group = history()->owner().groups().find(item)) {
 				if (group->items.front() != item) {
 					_media = nullptr;
 					_flags |= Flag::HiddenByGroup;
+				} else if (Zengram::IsSplitGroup(item->groupId())) {
+					_media = std::make_unique<SplitFile>(this, item);
+					if (!pendingResize()) {
+						history()->owner().requestViewResize(this);
+					}
 				} else {
 					_media = std::make_unique<GroupedMedia>(
 						this,
@@ -3676,6 +3684,7 @@ Element::~Element() {
 	if (_context == Context::History) {
 		history()->owner().notifyViewRemoved(this);
 	}
+	Zengram::SplitViewRemoved(this);
 	history()->owner().unregisterItemView(this);
 }
 

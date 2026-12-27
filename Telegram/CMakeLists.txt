@@ -3020,6 +3020,12 @@ PRIVATE
     zengram/zengram_metadata.h
     zengram/zengram_send.cpp
     zengram/zengram_send.h
+    zengram/zengram_split_codec.cpp
+    zengram/zengram_split_codec.h
+    zengram/zengram_split_files.cpp
+    zengram/zengram_split_files.h
+    zengram/zengram_split_view.cpp
+    zengram/zengram_split_view.h
     zengram/zengram_settings.cpp
     zengram/zengram_settings.h
     zengram/zengram_temporary_join.cpp

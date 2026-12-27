@@ -7076,7 +7076,9 @@ void HistoryWidget::chooseAttach(
 			auto list = Storage::PrepareMediaList(
 				result.paths,
 				st::sendMediaPreviewSize,
-				premium);
+				premium,
+				nullptr,
+				true);
 			list.overrideSendImagesAsPhotos = overrideSendImagesAsPhotos;
 			confirmSendingFiles(std::move(list));
 		}
@@ -8575,7 +8577,12 @@ bool HistoryWidget::confirmSendingFiles(
 		const QString &insertTextOnCancel) {
 	const auto premium = controller()->session().user()->isPremium();
 	return confirmSendingFiles(
-		Storage::PrepareMediaList(files, st::sendMediaPreviewSize, premium),
+		Storage::PrepareMediaList(
+			files,
+			st::sendMediaPreviewSize,
+			premium,
+			nullptr,
+			true),
 		insertTextOnCancel);
 }
 
@@ -8788,7 +8795,9 @@ bool HistoryWidget::confirmSendingFiles(
 					auto list = Storage::PrepareMediaList(
 						files,
 						st::sendMediaPreviewSize,
-						premium);
+						premium,
+						nullptr,
+						true);
 					confirmSendingFiles(std::move(list), QString());
 				}
 			} else {
@@ -8801,7 +8810,9 @@ bool HistoryWidget::confirmSendingFiles(
 		auto list = Storage::PrepareMediaList(
 			urls,
 			st::sendMediaPreviewSize,
-			premium);
+			premium,
+			nullptr,
+			true);
 		if (list.error != Ui::PreparedList::Error::NonLocalUrl) {
 			if (list.error == Ui::PreparedList::Error::None
 				|| !hasImage) {

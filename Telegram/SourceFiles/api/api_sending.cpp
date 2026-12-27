@@ -1459,7 +1459,13 @@ void SendConfirmedFile(
 			history->peer->starsPerMessageChecked(),
 			file->to.options.starsApproved));
 	session->uploader().upload(local.newId, file);
-	session->api().sendAction(local.action);
+
+	// Zengram: the next parts of a big file are sent by themselves, so they
+	// don't read the chat and don't scroll it to the end.
+	const auto continuation = (file->sliceOffset > 0);
+	if (!continuation) {
+		session->api().sendAction(local.action);
+	}
 	AddConfirmedLocalPlaceholder(local);
 
 	if (local.itemToEdit) {
@@ -1470,6 +1476,9 @@ void SendConfirmedFile(
 	}
 
 	session->data().sendHistoryChangeNotifications();
+	if (continuation) {
+		return;
+	}
 	session->changes().historyUpdated(
 		local.history,
 		(local.action.options.scheduled

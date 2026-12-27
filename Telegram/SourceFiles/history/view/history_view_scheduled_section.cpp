@@ -582,7 +582,9 @@ void ScheduledWidget::chooseAttach() {
 			auto list = Storage::PrepareMediaList(
 				result.paths,
 				st::sendMediaPreviewSize,
-				premium);
+				premium,
+				nullptr,
+				true);
 			confirmSendingFiles(std::move(list));
 		}
 	}), nullptr);
@@ -605,7 +607,9 @@ bool ScheduledWidget::confirmSendingFiles(
 					auto list = Storage::PrepareMediaList(
 						files,
 						st::sendMediaPreviewSize,
-						premium);
+						premium,
+						nullptr,
+						true);
 					confirmSendingFiles(std::move(list), QString());
 				}
 			} else {
@@ -618,7 +622,9 @@ bool ScheduledWidget::confirmSendingFiles(
 		auto list = Storage::PrepareMediaList(
 			urls,
 			st::sendMediaPreviewSize,
-			premium);
+			premium,
+			nullptr,
+			true);
 		if (list.error != Ui::PreparedList::Error::NonLocalUrl) {
 			if (list.error == Ui::PreparedList::Error::None
 				|| !hasImage) {

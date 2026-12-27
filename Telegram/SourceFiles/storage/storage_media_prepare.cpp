@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/crash_reports.h"
 #include "core/mime_type.h"
+#include "zengram/zengram_settings.h"
 #include "data/data_document.h"
 #include "editor/scene/scene.h"
 #include "editor/scene/scene_item_sticker.h"
@@ -313,7 +314,10 @@ MimeDataState ComputeMimeDataState(const QMimeData *data) {
 		using namespace Core;
 		const auto filesize = info.size();
 		if (filesize > kFileSizePremiumLimit) {
-			return MimeDataState::None;
+			if (!Zengram::Enabled(Zengram::Option::SplitFiles)) {
+				return MimeDataState::None;
+			}
+			allAreSmallImages = false;
 		//} else if (filesize > kFileSizeLimit) {
 		//	return MimeDataState::PremiumFile;
 		} else if (allAreSmallImages) {
@@ -348,7 +352,8 @@ PreparedList PrepareMediaList(
 		const QList<QUrl> &files,
 		int previewWidth,
 		bool premium,
-		Fn<void(const PreparedList &)> errorCallback) {
+		Fn<void(const PreparedList &)> errorCallback,
+		bool allowSplit) {
 	auto locals = QStringList();
 	locals.reserve(files.size());
 	for (const auto &url : files) {
@@ -368,19 +373,25 @@ PreparedList PrepareMediaList(
 		locals,
 		previewWidth,
 		premium,
-		std::move(errorCallback));
+		std::move(errorCallback),
+		allowSplit);
 }
 
 PreparedList PrepareMediaList(
 		const QStringList &files,
 		int previewWidth,
 		bool premium,
-		Fn<void(const PreparedList &)> errorCallback) {
+		Fn<void(const PreparedList &)> errorCallback,
+		bool allowSplit) {
+	const auto split = allowSplit
+		&& Zengram::Enabled(Zengram::Option::SplitFiles);
 	auto result = PreparedList();
 	result.files.reserve(files.size());
 	for (const auto &file : files) {
 		const auto fileinfo = QFileInfo(file);
 		const auto filesize = fileinfo.size();
+		const auto tooLarge = (filesize > kFileSizePremiumLimit)
+			|| (filesize > kFileSizeLimit && !premium);
 		if (fileinfo.isDir()) {
 			auto errorResult = PreparedList(
 				PreparedList::Error::Directory,
@@ -402,8 +413,7 @@ PreparedList PrepareMediaList(
 			}
 			errorCallback(errorResult);
 			continue;
-		} else if (filesize > kFileSizePremiumLimit
-			|| (filesize > kFileSizeLimit && !premium)) {
+		} else if (tooLarge && !split) {
 			auto errorResult = PreparedList(
 				PreparedList::Error::TooLargeFile,
 				file);
@@ -418,9 +428,11 @@ PreparedList PrepareMediaList(
 		if (result.files.size() < Ui::MaxAlbumItems()) {
 			result.files.emplace_back(file);
 			result.files.back().size = filesize;
+			result.files.back().splitInParts = tooLarge;
 		} else {
 			result.filesToProcess.emplace_back(file);
 			result.filesToProcess.back().size = filesize;
+			result.filesToProcess.back().splitInParts = tooLarge;
 		}
 	}
 	PrepareDetailsInParallel(result, previewWidth);
@@ -454,13 +466,19 @@ std::optional<PreparedList> PreparedFileFromFilesDialog(
 		Fn<bool(const Ui::PreparedList&)> checkResult,
 		Fn<void(tr::phrase<>)> errorCallback,
 		int previewWidth,
-		bool premium) {
+		bool premium,
+		bool allowSplit) {
 	if (result.paths.isEmpty() && result.remoteContent.isEmpty()) {
 		return std::nullopt;
 	}
 
 	auto list = result.remoteContent.isEmpty()
-		? PrepareMediaList(result.paths, previewWidth, premium)
+		? PrepareMediaList(
+			result.paths,
+			previewWidth,
+			premium,
+			nullptr,
+			allowSplit)
 		: PrepareMediaFromImage(
 			QImage(),
 			std::move(result.remoteContent),
@@ -476,7 +494,10 @@ std::optional<PreparedList> PreparedFileFromFilesDialog(
 }
 
 void PrepareDetails(PreparedFile &file, int previewWidth, int sideLimit) {
-	if (!file.path.isEmpty()) {
+	if (file.splitInParts) {
+		file.information = std::make_unique<PreparedFileInformation>();
+		return;
+	} else if (!file.path.isEmpty()) {
 		file.information = FileLoadTask::ReadMediaInformation(
 			file.path,
 			QByteArray(),

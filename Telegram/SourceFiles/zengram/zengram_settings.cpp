@@ -85,6 +85,7 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::CopyCode, "copy_code", false },
 	OptionInfo{ Option::HideServiceNoise, "hide_service_noise", false },
 	OptionInfo{ Option::PeerTime, "peer_time", false },
+	OptionInfo{ Option::SplitFiles, "split_files", false },
 	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 

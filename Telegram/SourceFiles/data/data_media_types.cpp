@@ -80,6 +80,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/emoji_config.h"
 #include "window/window_session_controller.h" // SessionController::uiShow.
 
+#include "zengram/zengram_split_files.h"
+#include "zengram/zengram_split_view.h"
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
 
@@ -1208,6 +1210,9 @@ bool MediaFile::replyPreviewLoaded() const {
 
 ItemPreview MediaFile::toPreview(ToPreviewOptions options) const {
 	const auto item = parent();
+	if (Zengram::IsSplitPart(item)) {
+		return { .text = notificationText() };
+	}
 	if (!options.ignoreGroup && item->groupId()) {
 		if (const auto group = item->history()->owner().groups().find(item)
 			; group && group->items.size() > 1) {
@@ -1322,6 +1327,9 @@ ItemPreview MediaFile::toPreview(ToPreviewOptions options) const {
 }
 
 TextWithEntities MediaFile::notificationText() const {
+	if (Zengram::IsSplitPart(parent())) {
+		return Ui::Text::Colorized(Zengram::SplitFileName(parent()));
+	}
 	if (_document->sticker()) {
 		const auto text = _emoji.isEmpty()
 			? tr::lng_in_dlg_sticker(tr::now)
@@ -1408,13 +1416,16 @@ TextForMimeData MediaFile::clipboardText() const {
 }
 
 bool MediaFile::allowsEditCaption() const {
-	return !_document->isVideoMessage() && !_document->sticker();
+	return !_document->isVideoMessage()
+		&& !_document->sticker()
+		&& !Zengram::IsSplitPart(parent());
 }
 
 bool MediaFile::allowsEditMedia() const {
 	return !_document->isVideoMessage()
 		&& !_document->sticker()
 		&& !_document->isVoiceMessage()
+		&& !Zengram::IsSplitPart(parent())
 		&& !ttlSeconds();
 }
 
@@ -1519,6 +1530,8 @@ std::unique_ptr<HistoryView::Media> MediaFile::createView(
 			realParent,
 			_document,
 			_spoiler);
+	} else if (Zengram::IsSplitPart(realParent)) {
+		return std::make_unique<HistoryView::SplitFile>(message, realParent);
 	} else if (_document->isTheme() && _document->hasThumbnail()) {
 		return std::make_unique<HistoryView::ThemeDocument>(
 			message,

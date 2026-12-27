@@ -1008,6 +1008,22 @@ void BuildExperimentalCategory(SectionBuilder &builder) {
 		builder,
 		"Works together with \"Don't read messages\". Others see your chats as read after a random time, and not at night. If you answer, a few seconds before the answer. The pace for one person is in the menu of the chat.",
 		"Работает вместе с «Не читать сообщения». Галочки появляются через случайное время, но не ночью. Если вы отвечаете, то за пару секунд до ответа. Темп для одного человека: в меню чата.");
+
+	AddTitle(
+		builder,
+		"split_files_title",
+		Tr("No size limit", "Без предела"),
+		{ u"file"_q, u"big"_q, u"size"_q, u"limit"_q });
+	AddToggle(
+		builder,
+		"split_files",
+		Option::SplitFiles,
+		Tr("Send files of any size", "Отправлять файлы любого размера"),
+		{ u"file"_q, u"big"_q, u"size"_q, u"limit"_q, u"split"_q });
+	AddDivider(
+		builder,
+		"A file over the Telegram limit is sent in parts, and Zengram shows and saves it as one file. In other apps these are several files, 7-Zip joins them. After tens of gigabytes Telegram may slow uploads down without Premium.",
+		"Файл больше предела Telegram уходит частями, а в Zengram виден и скачивается как один. В других приложениях это несколько файлов, их соберёт 7-Zip. После десятков гигабайт Telegram может замедлить отправку без Premium.");
 }
 
 // --- Sections ---

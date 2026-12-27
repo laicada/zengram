@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_account.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_split_files.h"
 #include "dialogs/dialogs_main_list.h"
 #include "dialogs/dialogs_indexed_list.h"
 #include "dialogs/dialogs_row.h"
@@ -202,6 +203,7 @@ void StartSession(not_null<Main::Session*> session) {
 	StartHiddenChats(session);
 	StartTemporaryJoins(session);
 	StartReadDelay(session);
+	StartSplitFiles(session);
 	StartRuneTheme(session);
 
 	EnabledValue(
