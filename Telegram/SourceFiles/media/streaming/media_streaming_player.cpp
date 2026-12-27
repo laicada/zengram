@@ -621,6 +621,11 @@ void Player::savePreviousReceivedTill(
 }
 
 crl::time Player::loadInAdvanceFor() const {
+	if (_options.skipPauses) {
+		// A pause gives nothing to play, so after five seconds of it the
+		// sound would stop and never ask for more. Read to the end instead.
+		return kDurationMax;
+	}
 	return _remoteLoader ? kLoadInAdvanceForRemote : kLoadInAdvanceForLocal;
 }
 

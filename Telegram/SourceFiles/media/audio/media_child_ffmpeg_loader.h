@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "media/audio/media_audio_ffmpeg_loader.h"
 #include "media/streaming/media_streaming_utility.h"
+#include "zengram/zengram_voice_clean.h"
 
 namespace Media {
 
@@ -18,6 +19,8 @@ struct ExternalSoundData {
 	crl::time duration = 0;
 	float64 speed = 1.; // 0.5 <= speed <= 2.
 	float64 volume = 1.; // 0. <= volume <= 1.
+	Zengram::VoiceCleaning voiceCleaning;
+	std::shared_ptr<Zengram::VoiceTimeline> voiceTimeline;
 };
 
 struct ExternalSoundPart {

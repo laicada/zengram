@@ -1008,6 +1008,28 @@ void BuildExperimentalCategory(SectionBuilder &builder) {
 		builder,
 		"Works together with \"Don't read messages\". Others see your chats as read after a random time, and not at night. If you answer, a few seconds before the answer. The pace for one person is in the menu of the chat.",
 		"Работает вместе с «Не читать сообщения». Галочки появляются через случайное время, но не ночью. Если вы отвечаете, то за пару секунд до ответа. Темп для одного человека: в меню чата.");
+
+	AddTitle(
+		builder,
+		"voice_clean_title",
+		Tr("Voice messages without pauses", "Голосовые без пауз"),
+		{ u"voice"_q, u"pause"_q, u"silence"_q });
+	AddToggle(
+		builder,
+		"voice_no_pauses",
+		Option::VoiceNoPauses,
+		Tr("Skip pauses", "Пропускать паузы"),
+		{ u"voice"_q, u"pause"_q, u"silence"_q, u"skip"_q });
+	AddToggle(
+		builder,
+		"voice_lift_quiet",
+		Option::VoiceLiftQuiet,
+		Tr("Make a quiet voice louder", "Делать тихий голос громче"),
+		{ u"voice"_q, u"quiet"_q, u"loud"_q, u"volume"_q });
+	AddDivider(
+		builder,
+		"Long pauses become short, and the next voice message starts right after the previous one. Works from the next voice message you play; the messages themselves don't change.",
+		"Длинные паузы становятся короткими, а следующее голосовое начинается сразу за предыдущим. Действует со следующего запуска голосового, сами сообщения не меняются.");
 }
 
 // --- Sections ---

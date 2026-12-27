@@ -225,6 +225,7 @@ private:
 		PeerId monoforumPeerId = 0;
 		History *migrated = nullptr;
 		Main::Session *session = nullptr;
+		FullMsgId preloadedNext;
 		bool isPlaying = false;
 		bool resumeOnCallEnd = false;
 		bool resumeOnVoiceEnd = false;
@@ -280,6 +281,7 @@ private:
 	bool validOtherPlaylist(not_null<const Data*> data) const;
 	void validateOtherPlaylist(not_null<Data*> data);
 	void playlistUpdated(not_null<Data*> data);
+	void preloadNextVoice(not_null<Data*> data);
 	[[nodiscard]] AudioMsgId trackInItem(
 		not_null<const Data*> data,
 		int delta) const;

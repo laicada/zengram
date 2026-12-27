@@ -136,6 +136,13 @@ void AudioTrack::mixerInit() {
 	data->duration = _stream.duration;
 	data->speed = _options.speed;
 	data->volume = _options.volume;
+	data->voiceCleaning = {
+		.skipPauses = _options.skipPauses,
+		.liftQuiet = _options.liftQuiet,
+	};
+	if (_options.skipPauses) {
+		data->voiceTimeline = std::make_shared<Zengram::VoiceTimeline>();
+	}
 
 	Media::Player::mixer()->play(
 		_audioId,

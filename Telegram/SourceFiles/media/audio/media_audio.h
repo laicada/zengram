@@ -34,6 +34,10 @@ namespace Webrtc {
 struct DeviceResolvedId;
 } // namespace Webrtc
 
+namespace Zengram {
+class VoiceTimeline;
+} // namespace Zengram
+
 namespace Media {
 namespace Audio {
 
@@ -227,6 +231,10 @@ private:
 		void updateStatePosition();
 		void updateWithSpeedPosition();
 
+		// With the pauses cut there may be nothing new to play yet, and
+		// a stopped source would play its old buffers once again.
+		[[nodiscard]] bool nothingToRestart() const;
+
 		[[nodiscard]] static int64 SpeedIndependentPosition(
 			int64 position,
 			float64 speed);
@@ -270,6 +278,9 @@ private:
 		Stream stream;
 
 		std::unique_ptr<ExternalSoundData> externalData;
+
+		// Set if the pauses are cut, then positions are without them.
+		std::shared_ptr<Zengram::VoiceTimeline> voiceTimeline;
 
 		crl::time lastUpdateWhen = 0;
 		crl::time lastUpdatePosition = 0;

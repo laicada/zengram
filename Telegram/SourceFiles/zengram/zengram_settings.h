@@ -57,6 +57,8 @@ enum class Option {
 	CopyCode,         // "Copy code" button in notifications.
 	HideServiceNoise, // Hide "joined", "left", "pinned" in groups.
 	PeerTime,         // Local time of a person near the name.
+	VoiceNoPauses,    // Play voice messages without pauses.
+	VoiceLiftQuiet,   // Play quiet voice messages louder.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 
