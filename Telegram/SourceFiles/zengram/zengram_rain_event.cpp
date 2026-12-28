@@ -28,7 +28,7 @@ constexpr auto kDay = TimeId(24 * 60 * 60);
 // THE DATE OF THE EVENT. Seconds since 1970 in UTC, for example what
 // `date -d '2027-01-08 20:00 Europe/Kyiv' +%s` prints. No event while it is
 // zero.
-constexpr auto kEventStart = TimeId(1798452000); // 2026-12-28 13:00 Moscow.
+constexpr auto kEventStart = TimeId(1798462800); // 2026-12-28 15:00 Kyiv.
 constexpr auto kEventLength = 7 * kDay;
 
 constexpr auto kOfferLimit = 14 * kDay;
