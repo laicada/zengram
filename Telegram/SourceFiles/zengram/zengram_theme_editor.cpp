@@ -141,6 +141,7 @@ private:
 		not_null<Ui::VerticalLayout*> container,
 		QString title,
 		bool Values::*field);
+	void addSides(not_null<Ui::VerticalLayout*> container);
 	void addChoice(
 		not_null<Ui::VerticalLayout*> container,
 		std::vector<QString> titles,
@@ -298,8 +299,19 @@ void Editor::fillColors(not_null<Ui::VerticalLayout*> container) {
 	Ui::AddSkip(container);
 	Ui::AddDivider(container);
 	Ui::AddSkip(container);
-	Ui::AddSubsectionTitle(container, rpl::single(Tr("Colors", "Цвета")));
+	auto section = std::optional<Palette::Section>();
 	for (const auto &info : Palette::Roles()) {
+		if (section != info.section) {
+			if (section) {
+				Ui::AddSkip(container);
+				Ui::AddDivider(container);
+				Ui::AddSkip(container);
+			}
+			section = info.section;
+			Ui::AddSubsectionTitle(
+				container,
+				rpl::single(Palette::SectionTitle(info.section)));
+		}
 		addColor(container, info);
 	}
 	Ui::AddSkip(container);
@@ -330,10 +342,7 @@ void Editor::fillBubbles(not_null<Ui::VerticalLayout*> container) {
 	const auto px = Tr(" px", " пкс");
 	Ui::AddSkip(container);
 	Ui::AddSubsectionTitle(container, rpl::single(Tr("Layout", "Раскладка")));
-	addToggle(
-		container,
-		Tr("All messages on the left", "Все сообщения слева"),
-		&Values::allLeft);
+	addSides(container);
 	addToggle(
 		container,
 		Tr("Userpics next to messages", "Аватарки собеседников в чате"),
@@ -414,6 +423,7 @@ void Editor::fillBubbles(not_null<Ui::VerticalLayout*> container) {
 		changeLook([](Values &values) {
 			const auto defaults = Values();
 			values.allLeft = defaults.allLeft;
+			values.allRight = defaults.allRight;
 			values.chatUserpics = defaults.chatUserpics;
 			values.gap = defaults.gap;
 			values.radiusLarge = defaults.radiusLarge;
@@ -969,6 +979,34 @@ void Editor::addToggle(
 	) | rpl::on_next([=](bool toggled) {
 		changeLook([=](Values &values) { values.*field = toggled; });
 	}, button->lifetime());
+}
+
+void Editor::addSides(not_null<Ui::VerticalLayout*> container) {
+	const auto &look = Look::Current();
+	const auto group = std::make_shared<Ui::RadiobuttonGroup>(
+		look.allLeft ? 1 : look.allRight ? 2 : 0);
+	const auto titles = std::vector<QString>{
+		Tr("Own on the right", "Свои справа, чужие слева"),
+		Tr("All messages on the left", "Все сообщения слева"),
+		Tr("All messages on the right", "Все сообщения справа"),
+	};
+	for (auto i = 0; i != int(titles.size()); ++i) {
+		container->add(
+			object_ptr<Ui::Radiobutton>(
+				container,
+				group,
+				i,
+				titles[i],
+				st::settingsSendType),
+			st::settingsSendTypePadding);
+	}
+	group->setChangedCallback([=](int value) {
+		changeLook([=](Values &values) {
+			values.allLeft = (value == 1);
+			values.allRight = (value == 2);
+		});
+	});
+	Ui::AddSkip(container);
 }
 
 void Editor::addChoice(

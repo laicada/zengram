@@ -4057,7 +4057,9 @@ bool Message::hasTextLayout() const {
 }
 
 bool Message::hasFromPhoto() const {
-	if (isHidden() || !Zengram::Look::Current().chatUserpics) {
+	if (isHidden()
+		|| !Zengram::Look::Current().chatUserpics
+		|| Zengram::Look::Current().allRight) {
 		return false;
 	}
 	switch (context()) {

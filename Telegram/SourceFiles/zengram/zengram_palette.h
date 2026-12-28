@@ -17,29 +17,58 @@ namespace Zengram::Palette {
 enum class Role {
 	Accent,
 	WindowBg,
-	ListBg,
-	BarBg,
+	TitleBar,
 	Text,
 	SubText,
-	Link,
-	InBg,
-	OutBg,
-	OutText,
-	Time,
-	Checks,
+	Icons,
+	Danger,
+
+	ListBg,
+	ChatName,
+	ChatPreview,
+	ChatDate,
+	Draft,
+	Selection,
+	SelectionText,
 	Unread,
 	UnreadMuted,
+	UnreadText,
 	Online,
-	Selection,
-	Danger,
+
+	Header,
+	BarBg,
+	InputText,
+	Placeholder,
+
+	InBg,
+	InText,
+	OutBg,
+	OutText,
+	Link,
+	Time,
+	OutTime,
+	Checks,
+	InReply,
+	OutReply,
+	ServiceBg,
+	ServiceText,
+};
+
+enum class Section {
+	General,
+	ChatList,
+	Compose,
+	Messages,
 };
 
 struct RoleInfo {
 	Role role = Role();
+	Section section = Section();
 	const char *english = nullptr;
 	const char *russian = nullptr;
 };
 [[nodiscard]] const std::vector<RoleInfo> &Roles();
+[[nodiscard]] QString SectionTitle(Section section);
 
 [[nodiscard]] QColor Read(const style::palette &palette, Role role);
 

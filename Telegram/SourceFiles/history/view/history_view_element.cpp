@@ -2922,6 +2922,13 @@ bool Element::hasOutLayout() const {
 }
 
 bool Element::hasRightLayout() const {
+	if (Zengram::Look::Current().allRight
+		&& _context != Context::WelcomeMessages
+		&& _context != Context::ContactPreview
+		&& _context != Context::MediaEditor
+		&& !data()->isService()) {
+		return true;
+	}
 	return hasOutLayout()
 		&& !Zengram::Look::Current().allLeft
 		&& (_delegate->elementChatMode() != ElementChatMode::Wide);
