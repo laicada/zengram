@@ -288,6 +288,9 @@ void Editor::fillColors(not_null<Ui::VerticalLayout*> container) {
 		container,
 		rpl::single(Tr("Start from", "Начать с пресета")));
 	for (const auto &preset : Presets()) {
+		if (preset.type == EmbeddedType::Rain && !RainRevealed()) {
+			continue;
+		}
 		addButton(container, Tr(preset.english, preset.russian), [=] {
 			applyPreset(preset);
 		});

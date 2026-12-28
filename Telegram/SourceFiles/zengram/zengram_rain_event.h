@@ -12,6 +12,9 @@ class Controller;
 
 namespace Zengram {
 
+// Nothing about the rain is shown and it can't be turned on before the event.
+[[nodiscard]] bool RainRevealed();
+
 // A few days of rain in the chats of everyone, with any theme.
 [[nodiscard]] bool RainEventGoing(); // Even if it is turned off here.
 [[nodiscard]] rpl::producer<bool> RainEventGoingValue();

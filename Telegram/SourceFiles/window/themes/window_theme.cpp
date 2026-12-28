@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/themes/window_themes_embedded.h"
 #include "window/window_controller.h"
 #include "zengram/zengram_look.h"
+#include "zengram/zengram_rain_event.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QJsonDocument>
@@ -1556,7 +1557,7 @@ bool IsRuneTheme() {
 }
 
 bool IsRainTheme() {
-	return IsMarkedTheme(
+	return Zengram::RainRevealed() && IsMarkedTheme(
 		EmbeddedType::Rain,
 		Zengram::Look::Current().rainTheme);
 }

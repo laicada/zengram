@@ -71,10 +71,6 @@ on. Time spent in Zengram today is at the bottom of that section.
   come alive with runes. While it is on, the theme editor has the tab "Runes"
   with a switch for each effect. At the first start of 0.1.4 everyone sees the
   runes awaken once, in any theme.
-- **Rain theme:** rain on the chat background, its own in every chat. Drops
-  break on messages, a lightning strikes from some of the new ones, wind blows
-  when you send, deleted messages are washed away, voice messages lead the
-  rain. Each effect has a switch in the theme editor.
 - **ZEN look:** themes with a horizon line or waves behind the chat.
 - **Theme editor** for colors, messages, userpics, unread counters and
   background. In winter any theme has snow and colored garlands.

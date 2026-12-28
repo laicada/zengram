@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 
+#include "zengram/zengram_rain_event.h"
 #include "styles/style_chat_helpers.h" // stickersRemove
 #include "styles/style_dialogs.h"
 #include "styles/style_layers.h"
@@ -1871,7 +1872,9 @@ void SetupDefaultThemes(
 	auto checks = base::flat_map<Type,not_null<Check*>>();
 	auto buttons = ranges::views::all(
 		kSchemesList
-	) | ranges::views::transform([&](const Scheme &scheme) {
+	) | ranges::views::filter([](const Scheme &scheme) {
+		return (scheme.type != Type::Rain) || Zengram::RainRevealed();
+	}) | ranges::views::transform([&](const Scheme &scheme) {
 		auto check = std::make_unique<Check>(
 			ColorsFromScheme(scheme),
 			false);

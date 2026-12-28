@@ -271,6 +271,11 @@ void WaitForOffer(not_null<Window::Controller*> window) {
 
 } // namespace
 
+bool RainRevealed() {
+	return RainPreviewAvailable()
+		|| (base::unixtime::now() >= kEventStart);
+}
+
 bool RainEventGoing() {
 	return Current().going();
 }
@@ -321,6 +326,11 @@ void ScheduleRainOffer(not_null<Window::Controller*> window) {
 		return;
 	}
 	waiting = widget.get();
+	RainEventGoingValue() | rpl::filter([](bool going) {
+		return going;
+	}) | rpl::on_next([] {
+		Look::RefreshThemeMarks(); // The theme was hidden till now.
+	}, widget->lifetime());
 	RainEventGoingValue() | rpl::filter([](bool going) {
 		return !going;
 	}) | rpl::on_next([=] {
