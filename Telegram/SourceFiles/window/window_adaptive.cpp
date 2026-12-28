@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "zengram/zengram_look.h"
 
 namespace Window {
 
@@ -60,11 +61,19 @@ bool Adaptive::isThreeColumn() const {
 }
 
 rpl::producer<bool> Adaptive::chatWideValue() const {
+	// Zengram: the wide layout puts every message on the left, so it is
+	// used only when the theme editor asks for all messages on the left.
+	auto allLeft = rpl::single(rpl::empty) | rpl::then(
+		Zengram::Look::Changes()
+	) | rpl::map([] {
+		return Zengram::Look::Current().allLeft;
+	}) | rpl::distinct_until_changed();
 	return rpl::combine(
 		_chatLayout.value(
 		) | rpl::map(rpl::mappers::_1 == Adaptive::ChatLayout::Wide),
-		Core::App().settings().adaptiveForWideValue()
-	) | rpl::map(rpl::mappers::_1 && rpl::mappers::_2);
+		Core::App().settings().adaptiveForWideValue(),
+		std::move(allLeft)
+	) | rpl::map(rpl::mappers::_1 && rpl::mappers::_2 && rpl::mappers::_3);
 }
 
 } // namespace Window

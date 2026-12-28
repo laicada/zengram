@@ -6809,7 +6809,6 @@ QRect Message::countGeometry() const {
 	const auto media = this->media();
 	const auto mediaDisplayed = media && media->isDisplayed();
 	const auto mediaWidth = mediaDisplayed ? media->width() : width();
-	const auto outbg = hasOutLayout();
 	const auto useMoreSpace = (delegate()->elementChatMode()
 		== ElementChatMode::Narrow);
 	const auto wideSkip = useMoreSpace
@@ -6852,7 +6851,7 @@ QRect Message::countGeometry() const {
 	}
 	if (contentWidth < availableWidth
 		&& delegate()->elementChatMode() != ElementChatMode::Wide) {
-		if (outbg) {
+		if (hasRightLayout()) {
 			contentLeft += availableWidth - contentWidth;
 		} else if (centeredView) {
 			contentLeft += (availableWidth - contentWidth) / 2;

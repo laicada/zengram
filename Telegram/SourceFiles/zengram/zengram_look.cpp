@@ -231,14 +231,14 @@ void Set(const Values &values) {
 		|| (state.values.gap != values.gap);
 	state.values = values;
 	Save(values);
-	if (relayout) {
-		RelayoutMessages();
-	}
 	Ui::ResetBubbleCornerMasks();
 	Ui::SetZenEffects(ZenWanted(Window::Theme::IsZenTheme()));
 	RefreshThemeMarks();
 	Window::Theme::Background()->appliedEditedPalette();
-	state.changes.fire({});
+	state.changes.fire({}); // Updates the wide chat layout first.
+	if (relayout) {
+		RelayoutMessages();
+	}
 }
 
 rpl::producer<> Changes() {
