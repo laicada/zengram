@@ -48,6 +48,7 @@ struct State {
 	result.insert(u"radius_large"_q, values.radiusLarge);
 	result.insert(u"radius_small"_q, values.radiusSmall);
 	result.insert(u"all_left"_q, values.allLeft);
+	result.insert(u"all_right"_q, values.allRight);
 	result.insert(u"chat_userpics"_q, values.chatUserpics);
 	result.insert(u"gap"_q, values.gap);
 	result.insert(u"userpic_shape"_q, values.userpicShape);
@@ -114,6 +115,10 @@ struct State {
 	number("radius_large", result.radiusLarge, -1, 32);
 	number("radius_small", result.radiusSmall, -1, 32);
 	flag("all_left", result.allLeft);
+	flag("all_right", result.allRight);
+	if (result.allLeft && result.allRight) {
+		result.allRight = false;
+	}
 	flag("chat_userpics", result.chatUserpics);
 	number("gap", result.gap, 0, 24);
 	number("userpic_shape", result.userpicShape, 0, 2);
@@ -221,6 +226,7 @@ void Set(const Values &values) {
 		return;
 	}
 	const auto relayout = (state.values.allLeft != values.allLeft)
+		|| (state.values.allRight != values.allRight)
 		|| (state.values.chatUserpics != values.chatUserpics)
 		|| (state.values.gap != values.gap);
 	state.values = values;

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_palette.h"
 
 #include "ui/style/style_core_palette.h"
+#include "zengram/zengram_settings.h"
 #include "window/themes/window_theme_editor.h"
 
 namespace Zengram::Palette {
@@ -47,25 +48,10 @@ struct Group {
 			"menuBgOver",
 			"menuBgRipple",
 			"emojiPanBg",
-			"titleBg",
-			"titleBgActive",
 			"mainMenuBg",
 			"notificationBg",
 		} },
-		{ Role::ListBg, {
-			"dialogsBg",
-			"dialogsBgOver",
-			"dialogsRippleBg",
-		} },
-		{ Role::BarBg, {
-			"topBarBg",
-			"historyComposeAreaBg",
-			"historyPinnedBg",
-			"historyReplyBg",
-			"historyComposeButtonBg",
-			"historyComposeButtonBgOver",
-			"historyComposeButtonBgRipple",
-		} },
+		{ Role::TitleBar, { "titleBg", "titleBgActive" } },
 		{ Role::Text, {
 			"windowFg",
 			"windowFgOver",
@@ -73,45 +59,48 @@ struct Group {
 			"windowBoldFgOver",
 			"boxTextFg",
 			"boxTitleFg",
-			"contactsNameFg",
-			"dialogsNameFg",
-			"dialogsNameFgOver",
-			"historyTextInFg",
-			"historyTextInFgSelected",
-			"historyComposeAreaFg",
 		} },
 		{ Role::SubText, {
 			"windowSubTextFg",
 			"windowSubTextFgOver",
-			"dialogsTextFg",
-			"dialogsTextFgOver",
-			"dialogsDateFg",
-			"dialogsDateFgOver",
 			"contactsStatusFg",
-			"placeholderFg",
+		} },
+		{ Role::Icons, {
 			"menuIconFg",
+			"menuIconFgOver",
 			"historyComposeIconFg",
 			"dialogsMenuIconFg",
+			"dialogsMenuIconFgOver",
 		} },
-		{ Role::Link, {
-			"historyLinkInFg",
-			"historyLinkInFgSelected",
-			"historyLinkOutFg",
-			"historyLinkOutFgSelected",
+		{ Role::Danger, {
+			"attentionButtonFg",
+			"attentionButtonFgOver",
+			"boxTextFgError",
+			"activeLineFgError",
 		} },
-		{ Role::InBg, { "msgInBg", "msgInBgSelected" } },
-		{ Role::OutBg, { "msgOutBg", "msgOutBgSelected" } },
-		{ Role::OutText, { "historyTextOutFg", "historyTextOutFgSelected" } },
-		{ Role::Time, {
-			"msgInDateFg",
-			"msgInDateFgSelected",
-			"msgOutDateFg",
-			"msgOutDateFgSelected",
+		{ Role::ListBg, {
+			"dialogsBg",
+			"dialogsBgOver",
+			"dialogsRippleBg",
 		} },
-		{ Role::Checks, {
-			"historyOutIconFg",
-			"historyOutIconFgSelected",
-			"dialogsSentIconFg",
+		{ Role::ChatName, {
+			"dialogsNameFg",
+			"dialogsNameFgOver",
+			"contactsNameFg",
+		} },
+		{ Role::ChatPreview, { "dialogsTextFg", "dialogsTextFgOver" } },
+		{ Role::ChatDate, { "dialogsDateFg", "dialogsDateFgOver" } },
+		{ Role::Draft, {
+			"dialogsDraftFg",
+			"dialogsDraftFgOver",
+			"dialogsDraftFgActive",
+		} },
+		{ Role::Selection, { "dialogsBgActive", "dialogsRippleBgActive" } },
+		{ Role::SelectionText, {
+			"dialogsNameFgActive",
+			"dialogsTextFgActive",
+			"dialogsDateFgActive",
+			"dialogsSentIconFgActive",
 		} },
 		{ Role::Unread, {
 			"dialogsUnreadBg",
@@ -123,14 +112,47 @@ struct Group {
 			"dialogsUnreadBgMutedOver",
 			"trayCounterBgMute",
 		} },
-		{ Role::Online, { "dialogsOnlineBadgeFg", "contactsStatusFgOnline" } },
-		{ Role::Selection, { "dialogsBgActive", "dialogsRippleBgActive" } },
-		{ Role::Danger, {
-			"attentionButtonFg",
-			"attentionButtonFgOver",
-			"boxTextFgError",
-			"activeLineFgError",
+		{ Role::UnreadText, {
+			"dialogsUnreadFg",
+			"dialogsUnreadFgOver",
+			"dialogsUnreadFgActive",
 		} },
+		{ Role::Online, { "dialogsOnlineBadgeFg", "contactsStatusFgOnline" } },
+		{ Role::Header, { "topBarBg" } },
+		{ Role::BarBg, {
+			"historyComposeAreaBg",
+			"historyPinnedBg",
+			"historyReplyBg",
+			"historyComposeButtonBg",
+			"historyComposeButtonBgOver",
+			"historyComposeButtonBgRipple",
+		} },
+		{ Role::InputText, { "historyComposeAreaFg" } },
+		{ Role::Placeholder, { "placeholderFg", "placeholderFgActive" } },
+		{ Role::InBg, { "msgInBg", "msgInBgSelected" } },
+		{ Role::InText, { "historyTextInFg", "historyTextInFgSelected" } },
+		{ Role::OutBg, { "msgOutBg", "msgOutBgSelected" } },
+		{ Role::OutText, { "historyTextOutFg", "historyTextOutFgSelected" } },
+		{ Role::Link, {
+			"historyLinkInFg",
+			"historyLinkInFgSelected",
+			"historyLinkOutFg",
+			"historyLinkOutFgSelected",
+		} },
+		{ Role::Time, { "msgInDateFg", "msgInDateFgSelected" } },
+		{ Role::OutTime, { "msgOutDateFg", "msgOutDateFgSelected" } },
+		{ Role::Checks, {
+			"historyOutIconFg",
+			"historyOutIconFgSelected",
+			"dialogsSentIconFg",
+		} },
+		{ Role::InReply, { "msgInReplyBarColor", "msgInReplyBarSelColor" } },
+		{ Role::OutReply, {
+			"msgOutReplyBarColor",
+			"msgOutReplyBarSelColor",
+		} },
+		{ Role::ServiceBg, { "msgServiceBg", "msgServiceBgSelected" } },
+		{ Role::ServiceText, { "msgServiceFg" } },
 	};
 	return result;
 }
@@ -202,26 +224,61 @@ struct Group {
 } // namespace
 
 const std::vector<RoleInfo> &Roles() {
+	using S = Section;
 	static const auto result = std::vector<RoleInfo>{
-		{ Role::Accent, "Accent", "Акцент" },
-		{ Role::WindowBg, "Window background", "Фон окон и меню" },
-		{ Role::ListBg, "Chat list", "Список чатов" },
-		{ Role::BarBg, "Chat header and input", "Шапка и поле ввода" },
-		{ Role::Text, "Text", "Основной текст" },
-		{ Role::SubText, "Secondary text", "Второстепенный текст" },
-		{ Role::Link, "Links", "Ссылки" },
-		{ Role::InBg, "Incoming messages", "Фон входящих сообщений" },
-		{ Role::OutBg, "Own messages", "Фон своих сообщений" },
-		{ Role::OutText, "Outgoing text", "Текст своих" },
-		{ Role::Time, "Time", "Время" },
-		{ Role::Checks, "Read checks", "Галочки прочтения" },
-		{ Role::Unread, "Unread counter", "Счётчик непрочитанных" },
-		{ Role::UnreadMuted, "Muted counter", "Счётчик заглушённых" },
-		{ Role::Online, "Online status", "Статус «в сети»" },
-		{ Role::Selection, "Selected chat", "Выбранный чат" },
-		{ Role::Danger, "Delete and errors", "Удаление и ошибки" },
+		{ Role::Accent, S::General, "Accent", "Акцент" },
+		{ Role::WindowBg, S::General, "Window background", "Фон окон и меню" },
+		{ Role::TitleBar, S::General, "Window title", "Заголовок окна" },
+		{ Role::Text, S::General, "Text", "Основной текст" },
+		{ Role::SubText, S::General, "Secondary text", "Второстепенный текст" },
+		{ Role::Icons, S::General, "Icons", "Значки" },
+		{ Role::Danger, S::General, "Delete and errors", "Удаление и ошибки" },
+		{ Role::ListBg, S::ChatList, "Background", "Фон списка" },
+		{ Role::ChatName, S::ChatList, "Chat names", "Названия чатов" },
+		{ Role::ChatPreview, S::ChatList, "Last message", "Последнее сообщение" },
+		{ Role::ChatDate, S::ChatList, "Date", "Дата" },
+		{ Role::Draft, S::ChatList, "Draft", "Черновик" },
+		{ Role::Selection, S::ChatList, "Selected chat", "Выбранный чат" },
+		{
+			Role::SelectionText,
+			S::ChatList,
+			"Selected chat text",
+			"Текст выбранного чата",
+		},
+		{ Role::Unread, S::ChatList, "Unread counter", "Счётчик непрочитанных" },
+		{ Role::UnreadMuted, S::ChatList, "Muted counter", "Счётчик заглушённых" },
+		{ Role::UnreadText, S::ChatList, "Counter digits", "Цифры в счётчике" },
+		{ Role::Online, S::ChatList, "Online status", "Статус «в сети»" },
+		{ Role::Header, S::Compose, "Chat header", "Шапка чата" },
+		{ Role::BarBg, S::Compose, "Input area", "Поле ввода" },
+		{ Role::InputText, S::Compose, "Input text", "Текст в поле ввода" },
+		{ Role::Placeholder, S::Compose, "Placeholder", "Подсказка в поле" },
+		{ Role::InBg, S::Messages, "Incoming background", "Фон входящих" },
+		{ Role::InText, S::Messages, "Incoming text", "Текст входящих" },
+		{ Role::OutBg, S::Messages, "Own background", "Фон своих" },
+		{ Role::OutText, S::Messages, "Own text", "Текст своих" },
+		{ Role::Link, S::Messages, "Links", "Ссылки" },
+		{ Role::Time, S::Messages, "Incoming time", "Время входящих" },
+		{ Role::OutTime, S::Messages, "Own time", "Время своих" },
+		{ Role::Checks, S::Messages, "Read checks", "Галочки прочтения" },
+		{ Role::InReply, S::Messages, "Incoming reply line", "Линия ответа во входящих" },
+		{ Role::OutReply, S::Messages, "Own reply line", "Линия ответа в своих" },
+		{ Role::ServiceBg, S::Messages, "Dates and service", "Плашки дат и событий" },
+		{ Role::ServiceText, S::Messages, "Service text", "Текст на плашках" },
 	};
 	return result;
+}
+
+QString SectionTitle(Section section) {
+	switch (section) {
+	case Section::General: return Zengram::Tr("General", "Общие");
+	case Section::ChatList: return Zengram::Tr("Chat list", "Список чатов");
+	case Section::Compose: return Zengram::Tr(
+		"Header and input",
+		"Шапка и поле ввода");
+	case Section::Messages: return Zengram::Tr("Messages", "Сообщения");
+	}
+	Unexpected("Section in Zengram::Palette::SectionTitle.");
 }
 
 QColor Read(const style::palette &palette, Role role) {

@@ -14,6 +14,7 @@ struct Values {
 	int radiusLarge = -1; // Bubble corners in px at 100%, -1 for default.
 	int radiusSmall = -1;
 	bool allLeft = false; // Own messages on the left too.
+	bool allRight = false; // Incoming messages on the right too.
 	bool chatUserpics = true; // Userpics next to messages in groups.
 	int gap = 0; // Extra px between messages at 100%.
 	int userpicShape = 0; // UserpicShape.
