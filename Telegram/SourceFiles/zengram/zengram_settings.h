@@ -121,6 +121,15 @@ void SetRainEventSeen(TimeId start);
 [[nodiscard]] TimeId RainEventOffered();
 void SetRainEventOffered(TimeId start);
 
+// The same strength of the rain in all chats, in percents. Every chat has its
+// own while this is off.
+inline constexpr auto kMinRainStrength = 5;
+inline constexpr auto kMaxRainStrength = 100;
+inline constexpr auto kDefaultRainStrength = 50;
+[[nodiscard]] bool RainStrengthOn();
+[[nodiscard]] int RainStrength();
+void SetRainStrength(bool on, int percent);
+
 // Keywords: comma separated, matched case-insensitively.
 [[nodiscard]] QString KeywordsText();
 void SetKeywordsText(const QString &text);

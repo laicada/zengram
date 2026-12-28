@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_rain_event.h"
 #include "zengram/zengram_rune_theme.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 
@@ -44,7 +45,7 @@ constexpr auto kCoveredBelow = 14.; // Nothing falls into smaller gaps.
 
 constexpr auto kTypedHold = crl::time(1500);
 constexpr auto kTypingAfterOpen = crl::time(300); // A draft is not typing.
-constexpr auto kCalm = 0.12;
+constexpr auto kCalm = 0.65; // Only a little less rain while typing.
 constexpr auto kUsualPace = 1.;
 constexpr auto kCalmPace = 3.;
 constexpr auto kVoicePace = 7.;
@@ -337,9 +338,14 @@ void Rain::tick() {
 		addFirstDrops();
 		const auto level = theme ? RainThemeLevel() : RainEventLevel();
 		fading = !theme && (level < 1.); // The whole background changes.
-		frame.strength = level * RainPaint::StrengthAt(
-			_weather,
-			float64(base::unixtime::now()));
+		if (RainStrengthOn()) {
+			frame.weather.density = 1.; // The same in all chats.
+			frame.strength = level * RainStrength() / 100.;
+		} else {
+			frame.strength = level * RainPaint::StrengthAt(
+				_weather,
+				float64(base::unixtime::now()));
+		}
 		if (!theme && level > kSeenLevel) {
 			RainEventWatched();
 		}

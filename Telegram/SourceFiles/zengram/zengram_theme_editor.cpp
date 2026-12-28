@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/widgets/shadow.h"
+#include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/themes/window_theme.h"
 #include "window/themes/window_theme_editor_box.h"
@@ -137,6 +138,16 @@ private:
 		int current,
 		QString suffix,
 		Fn<void(Values&, int)> change);
+	void addSlider(
+		not_null<Ui::VerticalLayout*> container,
+		QString title,
+		int min,
+		int max,
+		int step,
+		int current,
+		QString suffix,
+		Fn<void(int)> changed);
+	void addRainStrength(not_null<Ui::VerticalLayout*> container);
 	void addToggle(
 		not_null<Ui::VerticalLayout*> container,
 		QString title,
@@ -651,6 +662,7 @@ void Editor::fillRain(not_null<Ui::VerticalLayout*> container) {
 		Ui::AddSubsectionTitle(container, rpl::single(text));
 	};
 	Ui::AddSkip(container);
+	addRainStrength(container);
 	title(Tr("Lightning", "Молния"));
 	addToggle(
 		container,
@@ -706,14 +718,47 @@ void Editor::fillRain(not_null<Ui::VerticalLayout*> container) {
 		Tr("Drops instead of \"typing\" dots", "Капли вместо точек «печатает»"),
 		&Values::rainDrops);
 	Ui::AddSkip(container);
-	Ui::AddDividerText(container, rpl::single(Tr(
-		"Every chat has its own rain, and it changes by itself.",
-		"В каждом чате свой дождь, и сила его меняется сама.")));
+	Ui::AddDivider(container);
 	Ui::AddSkip(container);
 	addButton(
 		container,
 		Tr("Show how the rain starts", "Показать начало дождя"),
 		[=] { ShowRainOpening(); });
+}
+
+void Editor::addRainStrength(not_null<Ui::VerticalLayout*> container) {
+	Ui::AddSubsectionTitle(
+		container,
+		rpl::single(Tr("Rain strength", "Сила дождя")));
+	const auto toggle = container->add(object_ptr<Ui::SettingsButton>(
+		container,
+		rpl::single(Tr("The same in all chats", "Одинаковая во всех чатах")),
+		st::settingsButtonNoIcon));
+	const auto wrap = container->add(
+		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+			container,
+			object_ptr<Ui::VerticalLayout>(container)));
+	addSlider(
+		wrap->entity(),
+		Tr("Strength", "Сила"),
+		kMinRainStrength,
+		kMaxRainStrength,
+		5,
+		RainStrength(),
+		u"%"_q,
+		[](int value) { SetRainStrength(RainStrengthOn(), value); });
+	wrap->toggle(RainStrengthOn(), anim::type::instant);
+	toggle->toggleOn(rpl::single(RainStrengthOn()));
+	toggle->toggledChanges() | rpl::on_next([=](bool on) {
+		SetRainStrength(on, RainStrength());
+		wrap->toggle(on, anim::type::normal);
+	}, toggle->lifetime());
+	Ui::AddSkip(container);
+	Ui::AddDividerText(container, rpl::single(Tr(
+		"If it is off, every chat has its own rain that changes by itself.",
+		"Если выключено, в каждом чате свой дождь, и сила его меняется "
+		"сама.")));
+	Ui::AddSkip(container);
 }
 
 void Editor::addRainEvent(not_null<Ui::VerticalLayout*> container) {
@@ -744,6 +789,9 @@ void Editor::addRainEvent(not_null<Ui::VerticalLayout*> container) {
 		"It goes for a few days in chats with any theme.",
 		"Идёт несколько дней в чатах с любой темой.")));
 	Ui::AddSkip(container);
+	if (!Look::RainTheme()) { // Otherwise it is in its own tab.
+		addRainStrength(container);
+	}
 }
 
 void Editor::addRuneGlow(not_null<Ui::VerticalLayout*> container) {
@@ -932,6 +980,21 @@ void Editor::addSlider(
 		int current,
 		QString suffix,
 		Fn<void(Values&, int)> change) {
+	addSlider(container, title, min, max, step, current, suffix, [=](
+			int value) {
+		changeLook([=](Values &values) { change(values, value); });
+	});
+}
+
+void Editor::addSlider(
+		not_null<Ui::VerticalLayout*> container,
+		QString title,
+		int min,
+		int max,
+		int step,
+		int current,
+		QString suffix,
+		Fn<void(int)> changed) {
 	container->add(
 		object_ptr<Ui::FlatLabel>(
 			container,
@@ -962,7 +1025,7 @@ void Editor::addSlider(
 		current,
 		[=](int value) {
 			label->setText(text(value));
-			changeLook([=](Values &values) { change(values, value); });
+			changed(value);
 		});
 }
 

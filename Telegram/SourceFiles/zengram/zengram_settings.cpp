@@ -122,6 +122,8 @@ struct State {
 	bool awakeningShown = false;
 	TimeId rainEventSeen = 0;
 	TimeId rainEventOffered = 0;
+	bool rainStrengthOn = false;
+	int rainStrength = kDefaultRainStrength;
 	QByteArray namesSalt;
 };
 
@@ -181,6 +183,11 @@ void Load(State &state) {
 	state.rainEventSeen = object.value(u"rain_event_seen"_q).toInt();
 	state.rainEventOffered = object.value(
 		u"rain_event_offered"_q).toInt();
+	state.rainStrengthOn = object.value(u"rain_strength_on"_q).toBool();
+	state.rainStrength = std::clamp(
+		object.value(u"rain_strength"_q).toInt(kDefaultRainStrength),
+		kMinRainStrength,
+		kMaxRainStrength);
 	state.namesSalt = QByteArray::fromBase64(
 		object.value(u"names_salt"_q).toString().toLatin1());
 }
@@ -221,6 +228,8 @@ void Save() {
 	object.insert(u"awakening_shown"_q, Loaded().awakeningShown);
 	object.insert(u"rain_event_seen"_q, Loaded().rainEventSeen);
 	object.insert(u"rain_event_offered"_q, Loaded().rainEventOffered);
+	object.insert(u"rain_strength_on"_q, Loaded().rainStrengthOn);
+	object.insert(u"rain_strength"_q, Loaded().rainStrength);
 	if (!Loaded().namesSalt.isEmpty()) {
 		object.insert(
 			u"names_salt"_q,
@@ -572,6 +581,24 @@ TimeId RainEventOffered() {
 void SetRainEventOffered(TimeId start) {
 	Loaded().rainEventOffered = start;
 	Save();
+}
+
+bool RainStrengthOn() {
+	return Loaded().rainStrengthOn;
+}
+
+int RainStrength() {
+	return Loaded().rainStrength;
+}
+
+void SetRainStrength(bool on, int percent) {
+	auto &state = Loaded();
+	percent = std::clamp(percent, kMinRainStrength, kMaxRainStrength);
+	if (state.rainStrengthOn != on || state.rainStrength != percent) {
+		state.rainStrengthOn = on;
+		state.rainStrength = percent;
+		Save();
+	}
 }
 
 QString TranslateTo() {
