@@ -4,6 +4,7 @@
 ;
 ; Defines passed by the workflow:
 ;   AppVersion  - Zengram version, e.g. 0.1.0
+;   FileVersion - the same with four numbers, e.g. 0.1.0.0
 ;   ReleasePath - folder with Telegram.exe and modules\
 ;   OutputDir   - where to put the installer
 
@@ -35,7 +36,7 @@ Compression=lzma2
 SolidCompression=yes
 DisableStartupPrompt=yes
 PrivilegesRequired=lowest
-VersionInfoVersion={#AppVersion}.0
+VersionInfoVersion={#FileVersion}
 CloseApplications=force
 DisableDirPage=no
 DisableProgramGroupPage=yes
