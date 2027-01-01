@@ -4911,7 +4911,8 @@ void ApiWrap::sendUploadedFail(FullMsgId localId, const QString &error) {
 	if (!item || !item->isSending()) {
 		return;
 	}
-	if (const auto groupId = item->groupId()) {
+	if (const auto groupId = item->groupId()
+		; groupId && !Zengram::IsSplitGroup(groupId)) {
 		if (const auto album = _sendingAlbums.take(groupId.raw())) {
 			Api::FailAlbumUpload(_session, album->get(), error);
 		}

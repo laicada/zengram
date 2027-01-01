@@ -6334,7 +6334,8 @@ std::vector<Zengram::RainBubble> ListWidget::visibleBubbles() {
 			int itembottom) {
 		if (!view->data()->isService()
 			&& !view->unwrapped()
-			&& !view->isHiddenByGroup()) {
+			&& !view->bubbleless()
+			&& !view->isHidden()) {
 			result.push_back({
 				view->bubbleGeometry().translated(0, itemtop),
 				view->bubbleCover().translated(0, itemtop),

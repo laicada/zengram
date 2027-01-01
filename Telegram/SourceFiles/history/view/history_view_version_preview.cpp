@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QSysInfo>
 #include <QtGui/QClipboard>
+#include <QtGui/QGuiApplication>
 
 #include <ksandbox.h>
 
