@@ -23,6 +23,12 @@ public:
 		QThread *thread,
 		const ProxyData &proxy);
 
+	TcpConnection(
+		not_null<Instance*> instance,
+		QThread *thread,
+		const ProxyData &proxy,
+		std::unique_ptr<AbstractSocket> socket);
+
 	ConnectionPointer clone(const ProxyData &proxy) override;
 	void setWebSocketRoute(const WebSocketRoute &route);
 	[[nodiscard]] QString failReason() const;

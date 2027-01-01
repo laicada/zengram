@@ -553,8 +553,9 @@ FileLoadTask::FileLoadTask(VoiceArgs &&args)
 , _duration(args.duration)
 , _waveform(std::move(args.waveform))
 , _type(args.video ? SendMediaType::Round : SendMediaType::Audio)
-, _videoSource(std::move(args.videoSource))
-, _caption(std::move(args.caption)) {
+, _videoSource(std::move(args.videoSource.trim))
+, _shapes(std::move(args.videoSource.shapes))
+, _transcription(std::move(args.transcription)) {
 }
 
 FileLoadTask::~FileLoadTask() = default;
@@ -740,6 +741,7 @@ void FileLoadTask::process(ProcessArgs &&args) {
 		.album = _album,
 	});
 	_result->temporaryPath = _temporaryPath;
+	_result->transcription = _transcription;
 	if (const auto cover = _videoCover.get()) {
 		cover->process();
 		if (const auto &result = cover->peekResult()) {
@@ -1035,6 +1037,19 @@ void FileLoadTask::process(ProcessArgs &&args) {
 					}
 				}
 			}
+			const auto shapes = _videoSource
+				? Data::CutVideoMessageShapes(
+					_shapes,
+					_videoSource->from,
+					_videoSource->till)
+				: _shapes;
+			const auto metadata = Data::SerializeVideoMessageShapes(
+				Data::VideoMessageShapeEvents(
+					shapes,
+					Media::Encode::kRoundVideoTimescale / 1000));
+			if (metadata) {
+				flags |= MTPDdocumentAttributeVideo::Flag::f_display_metadata;
+			}
 			const auto realSeconds = video->duration / 1000.;
 			attributes.push_back(MTP_documentAttributeVideo(
 				MTP_flags(flags),
@@ -1043,7 +1058,8 @@ void FileLoadTask::process(ProcessArgs &&args) {
 				MTP_int(coverHeight),
 				MTPint(), // preload_prefix_size
 				MTPdouble(), // video_start_ts
-				MTPstring())); // video_codec
+				MTPstring(), // video_codec
+				metadata.value_or(MTPVideoMessageDisplayMetadata())));
 
 			if (args.generateGoodThumbnail) {
 				goodThumbnail = video->thumbnail;
@@ -1099,13 +1115,8 @@ void FileLoadTask::process(ProcessArgs &&args) {
 			// WHY: a soundless source sent as a video gets a silent track
 			// added, so the server still has to be told it has no sound.
 			const auto silent = gif || !video->hasAudio;
-			// A GIF is sent as an animated mp4, so re-encode anything else.
-			const auto convertForGif = gif
-				&& (filemime != u"video/mp4"_q);
-			const auto convert = (!Core::IsMimeSentAsVideo(filemime)
-					|| convertForGif)
-				&& !video->isWebmSticker
-				&& (filesize < Media::Encode::MaxTranscodeSourceSize());
+			const auto convert = !video->isWebmSticker
+				&& Editor::VideoNeedsConversion(filemime, filesize, gif);
 			if (args.allowVideoTranscode
 				&& !_forceFile
 				&& !video->thumbnail.isNull()
@@ -1114,7 +1125,8 @@ void FileLoadTask::process(ProcessArgs &&args) {
 						video->modifications,
 						video->thumbnail.size(),
 						video->duration,
-						video->hasAudio))) {
+						video->hasAudio,
+						filesize))) {
 				auto source = Editor::ComposeVideoSource(
 					_filepath,
 					video->modifications,
@@ -1193,7 +1205,8 @@ void FileLoadTask::process(ProcessArgs &&args) {
 					MTP_int(coverHeight),
 					MTPint(),
 					MTP_double(startTs / 1000.),
-					MTPstring()));
+					MTPstring(),
+					MTPVideoMessageDisplayMetadata()));
 			}
 
 			if (args.generateGoodThumbnail) {

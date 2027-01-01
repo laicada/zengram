@@ -419,7 +419,7 @@ QSize Contact::countOptimalSize() {
 }
 
 void Contact::draw(QPainter &p, const PaintContext &context) const {
-	if (width() < rect::m::sum::h(st::msgPadding) + 1) {
+	if (tooNarrowToPaint()) {
 		return;
 	}
 
@@ -710,6 +710,9 @@ void Contact::clickHandlerPressedChanged(
 }
 
 QMargins Contact::inBubblePadding() const {
+	if (_parent->bubbleless()) {
+		return _parent->bubblePadding();
+	}
 	return {
 		st::msgPadding.left(),
 		isBubbleTop() ? st::msgPadding.left() : 0,

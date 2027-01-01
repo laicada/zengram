@@ -380,6 +380,7 @@ private:
 	Ui::SeparatePanel *_panel = nullptr;
 	object_ptr<Ui::ScrollArea> _scroll;
 	SingleQueuedInvokation _loadMoreCheck;
+	StakingCountdown *_staking = nullptr;
 	std::unique_ptr<BalanceInk> _ink;
 	std::unique_ptr<CardStickers> _cardStickers;
 	std::unique_ptr<CardForeground> _cardForeground;
@@ -3951,26 +3952,15 @@ void AddFeeTableRow(
 		not_null<Ui::TableLayout*> table,
 		std::shared_ptr<Main::SessionShow> show,
 		not_null<PeerData*> peer) {
-	const auto chatShow = MakeChatShow(show, true);
 	const auto user = peer->asUser();
 	const auto offer = (user != nullptr);
-	const auto weak = base::make_weak(box);
 	return Ui::MakePeerTableValue(
 		table,
-		chatShow,
+		MakeChatShow(show, true),
 		peer->id,
 		offer ? tr::lng_send_button() : nullptr,
 		offer ? Fn<void()>([=] { ShowSendToUser(show, user); }) : nullptr,
-		[=] {
-			const auto window = chatShow->resolveWindow();
-			if (!window) {
-				return;
-			} else if (weak && weak->hasDelegate()) {
-				weak->closeBox();
-			}
-			window->showPeerHistory(peer);
-			window->window().activate();
-		});
+		[=] { OpenPeerChat(show, box, peer); });
 }
 
 void AddPeerCounterpartyRows(
@@ -8846,7 +8836,6 @@ void WalletSendBox(
 		discardOrigin();
 		box->closeBox();
 		window->showPeerHistory(started.message.peer);
-		window->window().activate();
 	};
 	state->continueSend = [=] {
 		if (!state->sending.current()
@@ -14769,6 +14758,7 @@ void Content::setupPinned() {
 	_pinnedInner->show();
 
 	const auto staking = CreateStakingCountdown(&_show->session(), lifetime());
+	_staking = staking;
 	setupInfoIsland(staking);
 
 	Ui::AddSkip(_pinnedInner, st::walletCardTopSkip);
@@ -15180,7 +15170,8 @@ void Content::setupBalance() {
 		_ink.get(),
 		&_show->session(),
 		repaintBalance,
-		this);
+		this,
+		TotalBalanceNanoValue(&_show->session(), _staking));
 
 	WindowPaletteChanged(this) | rpl::on_next([=] {
 		const auto scope = WindowPaletteScope(this);

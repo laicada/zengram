@@ -7,13 +7,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "mtproto/connection_tcp.h"
 
+#include "base/bytes.h"
+#include "base/openssl_help.h"
+#include "base/qthelp_url.h"
+#include "base/random.h"
 #include "mtproto/details/mtproto_abstract_socket.h"
 #include "mtproto/details/mtproto_web_proxy_socket.h"
 #include "mtproto/details/mtproto_websocket_socket.h"
-#include "base/bytes.h"
-#include "base/openssl_help.h"
-#include "base/random.h"
-#include "base/qthelp_url.h"
+#include "mtproto/web_proxy/web_proxy_transport.h"
 
 #include <QtCore/QtEndian>
 
@@ -255,6 +256,15 @@ TcpConnection::TcpConnection(
 : AbstractConnection(thread, proxy)
 , _instance(instance)
 , _checkNonce(base::RandomValue<MTPint128>()) {
+}
+
+TcpConnection::TcpConnection(
+	not_null<Instance*> instance,
+	QThread *thread,
+	const ProxyData &proxy,
+	std::unique_ptr<AbstractSocket> socket)
+: TcpConnection(instance, thread, proxy) {
+	_socket = std::move(socket);
 }
 
 ConnectionPointer TcpConnection::clone(const ProxyData &proxy) {
@@ -546,14 +556,18 @@ void TcpConnection::connectToServer(
 		_port = port;
 		_protocol = Protocol::Create(secret);
 	}
-	_socket = (_proxy.type == ProxyData::Type::Web)
-		? std::make_unique<WebProxySocket>(thread(), _proxy)
-		: _webSocketRoute
-		? std::make_unique<WebSocketSocket>(thread(), *_webSocketRoute)
-		: AbstractSocket::Create(
-			thread(),
-			secret,
-			ToNetworkProxy(_proxy));
+	if (!_socket) {
+		_socket = (_proxy.type == ProxyData::Type::Web)
+			? std::make_unique<WebProxySocket>(
+				thread(),
+				WebProxy::Transport::Instance())
+			: _webSocketRoute
+			? std::make_unique<WebSocketSocket>(thread(), *_webSocketRoute)
+			: AbstractSocket::Create(
+				thread(),
+				secret,
+				ToNetworkProxy(_proxy));
+	}
 	_protocolDcId = protocolDcId;
 
 	const auto postfix = _socket->debugPostfix();

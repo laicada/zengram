@@ -46,6 +46,16 @@ SendAction::SendAction(
 	}
 }
 
+SendAction SendAction::FromOutsideChat(
+		not_null<Data::Thread*> thread,
+		SendOptions options) {
+	auto result = SendAction(thread, options);
+	result.replyTo.monoforumPeerId = thread->monoforumPeerId();
+	result.clearDraft = false;
+	result.fromOutsideChat = true;
+	return result;
+}
+
 SendOptions DefaultSendWhenOnlineOptions() {
 	auto result = SendOptions{ .scheduled = kScheduledUntilOnlineTimestamp };
 	if (base::IsCtrlPressed()) {
