@@ -1363,6 +1363,7 @@ auto Histories::PrepareAlbum(AlbumRequest &&album)
 			ReplyToForMTP(history, replyTo),
 			single.vmedia(),
 			single.vmessage(),
+			MTPVector<MTPTranscriptionTimestamp>(), // transcription_timestamps
 			single.vrandom_id(),
 			MTPReplyMarkup(),
 			entities ? *entities : MTPVector<MTPMessageEntity>(),
