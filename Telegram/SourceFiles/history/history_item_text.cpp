@@ -346,7 +346,7 @@ QString ReplySenderNameForSelectedCopy(
 		if (const auto from = message->displayFrom()) {
 			return from->name();
 		}
-		return message->displayHiddenSenderInfo()->name;
+		return Zengram::ShownName(message->displayHiddenSenderInfo()->name);
 	} else if (fields.externalPeerId) {
 		return item->history()->owner().peer(fields.externalPeerId)->name();
 	}

@@ -524,7 +524,9 @@ bool PaintRainMessage(
 	const auto border = int(std::ceil(8 * unit));
 	const auto around = bubble.marginsAdded(
 		{ border, border, border, border }).intersected(context.clip);
-	const auto shape = (view->unwrapped() || around.isEmpty())
+	const auto shape = (view->unwrapped()
+		|| view->bubbleless()
+		|| around.isEmpty())
 		? QImage()
 		: RainPaint::Layer(around.size(), ratio, [&](QPainter &q) {
 			q.translate(-around.topLeft());

@@ -290,7 +290,7 @@ bool DelaySend(
 	if (sentLater) {
 		ReadBeforeScheduled(history, scheduled);
 	}
-	const auto undo = Enabled(Option::UndoSend);
+	const auto undo = Enabled(Option::UndoSend) && !items.undoShown;
 	const auto last = ranges::find_if(
 		ranges::views::reverse(state.pending),
 		[&](const Pending &pending) {

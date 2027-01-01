@@ -4665,7 +4665,6 @@ void ApiWrap::sendVoiceMessage(
 		return;
 	}
 	Zengram::ApplyGhostSchedule(action.options, action.history->peer, true);
-	const auto caption = TextWithTags();
 	const auto to = FileLoadTaskOptions(action);
 	_transcribes->whenSent(std::move(transcription), action, [=](
 			HistoryTranscription transcription) {

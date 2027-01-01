@@ -1252,6 +1252,7 @@ int Histories::sendPreparedMessage(
 		Fn<void(const MTP::Error&, const MTP::Response&)> fail,
 		Zengram::SendItems items) {
 	if (const auto batch = collectingPaidSend(history->peer->id)) {
+		items.undoShown = true;
 		batch->postpone([=] {
 			sendPreparedMessage(
 				history,

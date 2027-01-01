@@ -722,7 +722,7 @@ QString Reply::senderName(
 				forwarded->originalHiddenSenderInfo->name);
 		}
 	}
-	return data->resolvedMessage->displayHiddenSenderInfo()->name;
+	return Zengram::ShownName(data->resolvedMessage->displayHiddenSenderInfo()->name);
 }
 
 QString Reply::senderName(
@@ -1294,7 +1294,7 @@ TextWithEntities Reply::ComposePreviewName(
 		nameFull.append(Reply::PeerEmoji(sender));
 	}
 	nameFull.append(!sender
-		? to->displayHiddenSenderInfo()->name
+		? Zengram::ShownName(to->displayHiddenSenderInfo()->name)
 		: shorten
 		? sender->shortName()
 		: sender->name());

@@ -26,6 +26,7 @@ namespace Zengram {
 struct SendItems {
 	std::vector<FullMsgId> ids;
 	bool withoutItems = false;
+	bool undoShown = false; // There was a time to undo it already.
 	TimeId scheduled = 0; // When it is known only from the request.
 };
 

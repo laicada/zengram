@@ -2976,6 +2976,7 @@ bool Element::hasOutLayout() const {
 
 bool Element::hasRightLayout() const {
 	if (Zengram::Look::Current().allRight
+		&& !bubbleless()
 		&& _context != Context::WelcomeMessages
 		&& _context != Context::ContactPreview
 		&& _context != Context::MediaEditor
